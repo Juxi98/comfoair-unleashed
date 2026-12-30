@@ -1935,6 +1935,20 @@ inline void run_protocol_tests()
   // 07 07 0F inside the payload is an escaped 07 followed by data, not STOP.
   CHECK(feed({7, 0xF0, 0, 0x10, 4, 7, 7, 0x0F, 80, 81, 0x78, 7, 0x0F}) == RX_STATUS_RECEIVED_MESSAGE);
   CHECK(buffer[3] == 7 && buffer[4] == 0x0F && buffer[6] == 81);
+
+  // An ACK (07 F3) can arrive inside a frame that is still being received, for
+  // example when a wall panel shares the line. The two ACK bytes are dropped and
+  // the frame is read to its end, instead of the whole frame being discarded.
+  CHECK(feed({7, 0xF0, 0, 0x10, 2, 7, 0xF3, 0x44, 0x4B, 0x4E, 7, 0x0F}) == RX_STATUS_RECEIVED_MESSAGE);
+  CHECK(buffer[1] == 0x10 && buffer[2] == 2 && buffer[3] == 0x44 && buffer[4] == 0x4B);
+  // Between two data bytes.
+  CHECK(feed({7, 0xF0, 0, 0x10, 2, 0x44, 7, 0xF3, 0x4B, 0x4E, 7, 0x0F}) == RX_STATUS_RECEIVED_MESSAGE);
+  CHECK(buffer[3] == 0x44 && buffer[4] == 0x4B);
+  // Two ACKs in the same frame.
+  CHECK(feed({7, 0xF0, 0, 0x10, 2, 7, 0xF3, 0x44, 7, 0xF3, 0x4B, 0x4E, 7, 0x0F}) == RX_STATUS_RECEIVED_MESSAGE);
+  CHECK(buffer[3] == 0x44 && buffer[4] == 0x4B);
+  // A lone ACK, not inside a frame, is still just an ACK.
+  CHECK(feed({7, 0xF3}) == RX_STATUS_RECEIVED_ACK);
   // Exercise all bytes following an escaped prefix, including START and ACK.
   for (unsigned suffix = 0; suffix <= 255; suffix++)
   {
