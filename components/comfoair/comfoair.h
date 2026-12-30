@@ -415,7 +415,8 @@ public:
     // command waiting, while queued control commands wait for the bus, or in the
     // pause after a control command.
     if (this->queued_command_count_ != 0 || this->in_display_quiet_window_() || this->in_control_gap_() ||
-        (this->has_proxy_uart_ && (this->proxy_msg_pending_ || this->bus_owner_ != BusOwner::IDLE)))
+        (this->has_proxy_uart_ &&
+         (this->proxy_msg_pending_ || this->bus_owner_ != BusOwner::IDLE || this->caRxIdx_u8 != 0)))
     {
       // A panel behind the proxy asks almost without a pause, so the bus is rarely free
       // just now: loop() runs the update in the next gap. Queued commands go first.
@@ -1356,8 +1357,10 @@ protected:
   void start_key_goal_(KeyGoal &goal, uint8_t target)
   {
     // The same wish again must not press the key again, unless a level sent since
-    // has ended the boost.
-    if (goal.active && goal.target == target && static_cast<int32_t>(this->level_written_at_ - goal.since) <= 0)
+    // has ended the boost. Compare the ages: without a level sent since the start, its
+    // time is 0, and a signed difference turns around after 24.8 days.
+    const uint32_t now = millis();
+    if (goal.active && goal.target == target && now - this->level_written_at_ >= now - goal.since)
       return;
     goal = KeyGoal{};
     goal.active = true;

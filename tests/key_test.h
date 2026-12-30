@@ -361,6 +361,19 @@ inline void run_key_tests()
   }
 
   {
+    // The same when the last level was sent more than 24.8 days ago, or none since the start.
+    KeyRig rig;
+    rig.start();
+    rig.component.level_written_at_ = millis() - 0x90000000UL;
+    rig.boost_on();
+    rig.show(0x06);
+    CHECK(rig.sent() == boost_on);
+    rig.boost.turn_on();
+    rig.show(0x06);
+    CHECK(rig.sent().empty() && rig.component.boost_goal_.active && rig.component.boost_goal_.attempts == 1);
+  }
+
+  {
     // On, off and on again while the display still shows the state before the
     // press: one press only.
     KeyRig rig;

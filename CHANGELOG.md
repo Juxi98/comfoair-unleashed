@@ -27,11 +27,13 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
   Found by thk29 in [wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113), with
   captures of a CC-Ease.
 - With `proxy_uart`, an acknowledge from inside a frame now reaches the other side as well. Before, it was taken
-  out and dropped, so the sender of the last frame did not learn that it had arrived.
+  out and dropped, so the sender of the last frame did not learn that it had arrived. By thk29.
 - `panel_display` tells °C from °F and no longer adds "X1, X3", which are parts of the letter C. Found by ChristianGue
   and thk29 in the same issue.
 - With `proxy_uart`, a poll that finds the bus busy now goes out in the next gap. Before, it was left out until the
-  next one, and with a panel that asks all the time hardly any poll got through.
+  next one, and with a panel that asks all the time hardly any poll got through. By thk29.
+- Asking for the boost a second time could press the key a second time, if the ESP had been running for more than 24.8 days
+  and had not sent a level since the start. Found by thk29.
 
 ## [Unleashed 1.0.0]
 

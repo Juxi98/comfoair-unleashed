@@ -428,6 +428,21 @@ inline void run_proxy_poll_tests()
   ack_and_poll.insert(ack_and_poll.end(), poll.begin(), poll.end());
   CHECK(unit.output == ack_and_poll && component.update_counter_ == 4);
   CHECK(component.bus_owner_ == TestComfoAir::BusOwner::ESP && !component.update_deferred_);
+  receive(unit, expected_frame(RES_GET_VENTILATION_LEVEL, {15, 35, 50, 15, 35, 50, 35, 35, 2, 1, 70, 70}));
+  unit.output.clear();
+  for (int i = 0; i < 10; i++)
+    component.loop();
+  CHECK(unit.output.empty()); // Once, without a burst.
+
+  // The same when the unit is in the middle of a frame that nobody asked for.
+  const auto fans = expected_frame(RES_GET_FAN_STATUS, {35, 35, 0, 0, 0, 0});
+  receive(unit, {fans.begin(), fans.begin() + 5});
+  component.update_counter_ = 3;
+  component.update();
+  CHECK(unit.output.empty() && component.update_counter_ == 3 && component.update_deferred_);
+  receive(unit, {fans.begin() + 5, fans.end()});
+  receive(display, {7, 0xF3});
+  CHECK(unit.output == ack_and_poll && component.update_counter_ == 4);
 }
 
 // Synthetic fixtures based on doc/protocol.md; these are not captured unit traffic.
