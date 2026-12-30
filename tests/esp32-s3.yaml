@@ -11,15 +11,27 @@ external_components:
       type: local
       path: ../components
     components: [comfoair]
+wifi:
+  ap: {}
+time:
+  - platform: sntp
+    id: clock_time
 uart:
-  id: uart_bus
-  tx_pin: GPIO43
-  rx_pin: GPIO44
-  baud_rate: 9600
+  - id: uart_bus
+    tx_pin: GPIO43
+    rx_pin: GPIO44
+    baud_rate: 9600
+  - id: uart_panel
+    tx_pin: GPIO13
+    rx_pin: GPIO14
+    baud_rate: 9600
 comfoair:
   id: comfoair_id
   name: ComfoAir
   uart_id: uart_bus
+  proxy_uart: uart_panel
+  sync_panel_clock:
+    name: Set panel clock
   size_select:
     name: Unit size
   outside_air_temperature:

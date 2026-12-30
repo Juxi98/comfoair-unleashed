@@ -13,8 +13,8 @@ The line `comfoair:` may be in your file only once, and each option only once. O
 shows an error. If the level has the option already, what you write wins. Only `filters:` are added to those of the
 level; `filters: !remove` takes them away. Then press **Install** again.
 
-There are 246 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
-153 are new. There are also [nine options](#options-without-a-value-of-their-own) that change how the rest works.
+There are 247 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
+154 are new. There are also [nine options](#options-without-a-value-of-their-own) that change how the rest works.
 
 The climate entity is always there. With it you choose the fan level and the comfort temperature. What you
 can adjust on it: [controls](controls.md).
@@ -266,6 +266,7 @@ CC-Ease panel, or lock the panel. They are disabled in Home Assistant until you 
 | Option | What it is | From | Tested |
 | --- | --- | --- | --- |
 | `fan_key`, `mode_key`, `clock_key`, `temperature_key`, `plus_key`, `minus_key` | button: press this key once. `hold_time` changes how long | **new** | the fan and mode keys were used on this unit by the other functions. The rest not yet |
+| `sync_panel_clock` | button: [set the clock of a CC-Ease](controls.md#set-the-clock-of-the-panel). Needs `proxy_uart` and a `time:` component | **new** | **yes**, on a ComfoAir 200 with a CC-Ease |
 | `weekly_program_keys` | button: fan and clock together, opens the weekly program in the unit | **new** | not yet |
 | `init_mode` | switch: start and end the commissioning (INIT) | **new** | **yes** |
 | `rs232_mode_select` | who controls the unit: Panel, PC only, PC master (locks the wall panel), PC log mode. `modes` chooses which ones are offered | **new** | Panel and PC master: yes. PC only: the unit ignored it. PC log mode: not yet |
@@ -351,7 +352,7 @@ rest works. More about them: [controls](controls.md), [recorder](recording.md).
 - `error_active`, `options_present`: they only sum up other values.
 - `sync_fan_levels`: a changed fan speed is sent and checked without it.
 - `rf_address`, `rf_device_id`: they are private, and would be in every history and log.
-- `panel_room_temperature`, `panel_clock`, `panel_version`, `panel_key`, `proxy_uart`, `tap_uart`: they need
+- `panel_room_temperature`, `panel_clock`, `panel_version`, `panel_key`, `sync_panel_clock`, `proxy_uart`, `tap_uart`: they need
   [more wiring](recording.md#hear-the-wall-panel).
 - `climate_off_mode`, `climate_fan_presets`: they cannot be disabled in Home Assistant. Read about
   [Off](controls.md#off) and the [warning](controls.md#boost-ventilation-and-single-fans) before you add them.
