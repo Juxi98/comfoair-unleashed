@@ -1947,6 +1947,40 @@ inline void run_protocol_tests()
   // Two ACKs in the same frame.
   CHECK(feed({7, 0xF0, 0, 0x10, 2, 7, 0xF3, 0x44, 7, 0xF3, 0x4B, 0x4E, 7, 0x0F}) == RX_STATUS_RECEIVED_MESSAGE);
   CHECK(buffer[3] == 0x44 && buffer[4] == 0x4B);
+  // At every place of a key press (37) and of a display (3C), as captured by thk29 on a ComfoAir 200 with a
+  // CC-Ease. Two places look like something else: between the 07 and the 0F of the end the ACK makes a
+  // doubled 07, and behind the command its 07 looks like the length 7.
+  for (const char *hex : {"07 F0 00 37 07 00 00 00 00 00 00 03 EE 07 0F",
+                          "07 F0 00 3C 0A 88 76 87 06 6D 06 00 00 00 E0 D1 07 0F", "07 F0 00 5A 00 07 07 07 0F"})
+  {
+    const auto whole = from_hex(hex);
+    CHECK(feed(whole) == RX_STATUS_RECEIVED_MESSAGE);
+    const std::vector<uint8_t> content(buffer, buffer + 3 + buffer[2]);
+    for (size_t at = 2; at < whole.size(); at++)
+    {
+      // Inside a doubled 07 it cannot be told from data.
+      if (whole[at - 1] == 7 && whole[at] == 7)
+        continue;
+      auto nested = whole;
+      nested.insert(nested.begin() + at, {7, 0xF3});
+      CHECK(feed(nested) == RX_STATUS_RECEIVED_MESSAGE);
+      CHECK(std::equal(content.begin(), content.end(), buffer));
+      CHECK(index == 0);
+      // A wrong byte is still found.
+      nested[at < 6 ? 9 : 5] ^= 0x40;
+      CHECK(feed(nested) != RX_STATUS_RECEIVED_MESSAGE);
+      CHECK(feed(whole) == RX_STATUS_RECEIVED_MESSAGE);
+    }
+  }
+  // The same bytes as data of a longer frame are not an ACK.
+  for (const std::vector<uint8_t> &data :
+       {std::vector<uint8_t>{0x12, 7, 0xF3, 0x0F, 0x34}, std::vector<uint8_t>{0xF3, 7, 0xF3, 0x0F, 7, 0xF3, 0x0F}})
+  {
+    uart.output.clear();
+    component.write_command_(CMD_CCEASE_BUTTON_STATUS, data.data(), data.size());
+    CHECK(feed(uart.output) == RX_STATUS_RECEIVED_MESSAGE);
+    CHECK(std::equal(data.begin(), data.end(), buffer + 3));
+  }
   // A lone ACK, not inside a frame, is still just an ACK.
   CHECK(feed({7, 0xF3}) == RX_STATUS_RECEIVED_ACK);
   // Exercise all bytes following an escaped prefix, including START and ACK.

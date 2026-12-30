@@ -1763,15 +1763,44 @@ protected:
     return prefixes % 2 == 0;
   }
 
-  bool rx_stop_(uint8_t *buffer, uint8_t index)
+  // Do length and checksum fit if the frame ends at index?
+  bool frame_fits_(const uint8_t *buffer, uint8_t index)
   {
-    if (!escaped_marker_(buffer, index))
-      return true;
-    // A raw checksum of 0x07 followed by STOP also has an even prefix count.
     uint8_t candidate[MAX_MESSAGE_SIZE];
     memcpy(candidate, buffer, MAX_MESSAGE_SIZE);
     const uint8_t checksum_index = isolateRxMessage_(candidate, index);
     return checksum_index == candidate[2] + 3U && calcChecksum_(candidate) == candidate[checksum_index];
+  }
+
+  bool rx_stop_(const uint8_t *buffer, uint8_t index)
+  {
+    // A raw checksum of 0x07 followed by STOP also has an even prefix count.
+    return !escaped_marker_(buffer, index) || frame_fits_(buffer, index);
+  }
+
+  // At two places an ACK inside a frame looks like a part of it. Between the 0x07 and
+  // the 0x0F of STOP it makes a doubled 0x07, and behind the command its 0x07 looks
+  // like the length 7. Take it out if length and checksum fit without it.
+  bool remove_hidden_ack_(uint8_t *buffer, uint8_t *index)
+  {
+    const uint8_t end = *index;
+    if (end < 9U || buffer[0] != 0x07 || buffer[1] != 0xF0 || buffer[end] != 0x0F)
+      return false;
+    uint8_t ack;
+    if (buffer[end - 3U] == 0x07 && buffer[end - 2U] == 0x07 && buffer[end - 1U] == 0xF3)
+      ack = end - 2U;
+    else if (buffer[end - 1U] == 0x07 && buffer[4] == 0x07 && buffer[5] == 0xF3 && !frame_fits_(buffer, end))
+      ack = 4U;
+    else
+      return false;
+    uint8_t candidate[MAX_MESSAGE_SIZE]{};
+    memcpy(candidate, buffer, ack);
+    memcpy(candidate + ack, buffer + ack + 2U, end - ack - 1U);
+    if (!frame_fits_(candidate, end - 2U))
+      return false;
+    memcpy(buffer, candidate, MAX_MESSAGE_SIZE);
+    *index = end - 2U;
+    return true;
   }
 
   rx_status checkRx_(uint8_t rxBuffer[], uint8_t *index_u8, uint8_t rc)
@@ -1783,6 +1812,7 @@ protected:
 
     // store received byte in array
     rxBuffer[*index_u8] = rc;
+    remove_hidden_ack_(rxBuffer, index_u8);
 
     // analyze array
 

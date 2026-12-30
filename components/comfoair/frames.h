@@ -170,6 +170,9 @@ private:
 
   template <typename Report> void take_ack_(Report &&report)
   {
+    // Between the 0x07 and the 0x0F of the end: the 0x07 before the ACK still counts.
+    this->prefix_ = this->state_ == State::STOP && this->stop_open_;
+    this->stop_open_ = false;
     if (this->state_ == State::OUTSIDE)
     {
       if (this->position_ > 2)
@@ -184,16 +187,18 @@ private:
     // Inside a frame the frame continues after the ACK: a 0x07 that belongs to
     // the data or the checksum would have been doubled.
     if (this->state_ == State::HEADER)
-      this->header_length_--; // Its 0x07 was taken for the first or second header byte.
+      this->header_length_--; // Its 0x07 was taken for a header byte.
+    this->ack_for_length_ = false;
     report(LineItem{LineItem::ACK, 0, nullptr, 0, nullptr, 0, nullptr});
   }
 
   // Two command bytes and the length. They are never doubled, so only the
   // first two can be told from a marker (no message is longer than MAX_DATA).
+  // An ACK in place of the length looks like the length 7, see drop_.
   void take_header_(uint8_t byte)
   {
     this->header_[this->header_length_++] = byte;
-    if (this->header_length_ == 3)
+    if (this->header_length_ == 3 && !this->ack_for_length_)
     {
       this->data_length_ = 0;
       if (this->header_[0] != 0x00)
@@ -260,6 +265,7 @@ private:
     }
     this->checksum_ = byte;
     this->checksum_doubled_ = false;
+    this->stop_open_ = false;
     this->state_ = State::STOP;
     // The second 0x07 is the other half of the checksum or starts the marker.
     this->prefix_ = marker;
@@ -267,7 +273,13 @@ private:
 
   template <typename Report> void take_stop_(uint8_t byte, bool marker, Report &&report)
   {
-    if (!marker && byte == COMMAND_PREFIX)
+    if (this->stop_open_)
+    {
+      this->break_(byte, "no end marker"); // No ACK followed.
+      if (marker && byte == COMMAND_TAIL)
+        this->drop_(this->position_, nullptr, report);
+    }
+    else if (!marker && byte == COMMAND_PREFIX)
     {
       this->prefix_ = true;
     }
@@ -292,6 +304,11 @@ private:
                       nullptr});
       this->remove_(this->position_);
     }
+    else if (marker && byte == COMMAND_PREFIX)
+    {
+      this->stop_open_ = true; // An ACK can begin here.
+      this->prefix_ = true;
+    }
     else
     {
       this->break_(byte, "no end marker");
@@ -308,6 +325,16 @@ private:
   // Report the first length bytes as damaged.
   template <typename Report> void drop_(uint8_t length, const char *reason, Report &&report)
   {
+    // It may fit when the length 7 and a first data byte of 0xF3 are an ACK: read it again.
+    if (!this->checking_ && this->state_ != State::OUTSIDE && length > 6 && this->raw_[1] == COMMAND_HEAD_CMD &&
+        this->raw_[4] == COMMAND_PREFIX && this->raw_[5] == COMMAND_HEAD_ACK && this->fits_without_ack_(length))
+    {
+      this->ack_for_length_ = true;
+      this->position_ = 0;
+      this->state_ = State::OUTSIDE;
+      this->prefix_ = false;
+      return;
+    }
     if (this->state_ == State::OUTSIDE)
       reason = "stray bytes";
     else if (this->state_ == State::BROKEN)
@@ -327,6 +354,19 @@ private:
     this->remove_(length);
   }
 
+  // Is this a whole frame without the ACK behind its command?
+  bool fits_without_ack_(uint8_t length) const
+  {
+    LineParser parser;
+    parser.checking_ = true;
+    bool fits = false;
+    auto report = [&](const LineItem &item) { fits = item.type == LineItem::FRAME && item.raw_length == length - 2; };
+    for (uint8_t i = 0; i < length; i++)
+      if (i != 4 && i != 5)
+        parser.feed(this->raw_[i], report);
+    return fits;
+  }
+
   // Forget the first length bytes and read the ones behind them again.
   void remove_(uint8_t length)
   {
@@ -335,11 +375,15 @@ private:
     this->position_ = 0;
     this->state_ = State::OUTSIDE;
     this->prefix_ = false;
+    this->ack_for_length_ = false;
   }
 
   State state_{State::OUTSIDE};
   bool prefix_{false};
   bool checksum_doubled_{false};
+  bool stop_open_{false};      // 07 07 behind the checksum
+  bool ack_for_length_{false}; // the length byte read next is the 07 of an ACK
+  bool checking_{false};       // used by fits_without_ack_
   uint8_t checksum_{0};
   uint8_t header_[3]{};
   uint8_t header_length_{0};
@@ -642,20 +686,34 @@ inline void describe_display(const uint8_t *d, TextWriter &out)
     out.item("InR");
   else if (d[5] & 0x7F)
     out.item("level %c", segment_character(d[5]));
-  if (!init && ((d[6] & 0x7F) || (d[7] & 0x7F) || (d[8] & 0x7F)))
+  // The letter behind the degree sign has three parts: 04 the top and both left segments, 08 the
+  // middle one, 10 the bottom one.
+  uint8_t symbols_10 = d[9] >> 1;
+  const bool value = (d[6] & 0x7F) || (d[7] & 0x7F);
+  if (!init && !value && (d[5] & 0x7F) && (d[8] & 0x7F) == 0x78)
   {
+    out.add(" t"); // A time delay runs.
+  }
+  else if (!init && (value || (d[8] & 0x7F)))
+  {
+    const char *unit = (d[9] & 0x01) ? " deg" : "";
+    const uint8_t letter = d[9] & 0x1C;
+    if ((d[9] & 0x01) && (letter == 0x14 || letter == 0x0C))
+    {
+      unit = letter == 0x14 ? " C" : " F";
+      symbols_10 &= ~0x0E;
+    }
     out.item("shows ");
     if (d[6] & 0x7F)
       out.add("%c", segment_character(d[6]));
-    out.add("%c%s%c%s", segment_character(d[7]), (d[8] & 0x80) ? "." : "", segment_character(d[8]),
-            (d[9] & 0x01) ? " C" : "");
+    out.add("%c%s%c%s", segment_character(d[7]), (d[8] & 0x80) ? "." : "", segment_character(d[8]), unit);
   }
   out.bits(d[1] >> 3, {"AUTO", "MANUAL", "FILTER", "I", "E"});
   static const char *const symbols[] = {"fan", "kitchen hood", "preheating", "frost", "EWT", "post-heating"};
   for (uint8_t i = 0; i < 6; i++)
     if (d[2 + i] & 0x80)
       out.item("%s", symbols[i]);
-  out.bits(d[9] >> 1, {"bypass", "X1", "X2", "X3", "house", "supply air", "exhaust air"});
+  out.bits(symbols_10, {"bypass", "X1", "X2", "X3", "house", "supply air", "exhaust air"});
 }
 
 inline uint32_t rf_address(const uint8_t *d)

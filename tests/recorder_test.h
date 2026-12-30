@@ -130,7 +130,20 @@ static const FrameSample MESSAGES[] = {
     {"3C 88 10 BF 06 06 77 00 5B ED 00", "Tue 0:11, level A, shows 2.5, MANUAL, fan"},
     // ComfoAir 160 with a ComfoSense: INIT and the party timer.
     {"3C 81 10 BF 3F 3F 06 54 50 00 E0", "Sat 0:00, InR, MANUAL, fan, house, supply air, exhaust air"},
-    {"3C 81 10 BF 3F 3F 4F 00 00 78 E0", "Sat 0:00, level 3, shows  t, MANUAL, fan, house, supply air, exhaust air"},
+    {"3C 81 10 BF 3F 3F 4F 00 00 78 E0", "Sat 0:00, level 3 t, MANUAL, fan, house, supply air, exhaust air"},
+    // Captured by thk29 on a ComfoAir 200 with a CC-Ease.
+    {"3C 81 70 BF 3F 3F 77 00 00 00 E0", "Sat 0:00, level A, MANUAL, FILTER, I, fan, house, supply air, exhaust air"},
+    {"3C 88 0E FF 66 5B 4F 00 00 78 E0", "Tue 18:42, level 3 t, AUTO, fan, house, supply air, exhaust air"},
+    {"3C 88 76 87 06 07 06 5B 5B BF F7",
+     "Tue 17:17, level 1, shows 22.0 C, MANUAL, FILTER, I, fan, bypass, house, supply air, exhaust air"},
+    {"3C 88 76 87 06 07 06 5B 5B BF F5",
+     "Tue 17:17, level 1, shows 22.0 C, MANUAL, FILTER, I, fan, house, supply air, exhaust air"},
+    // Made up: Fahrenheit, a degree sign alone, and the segments of the letter without a value.
+    {"3C 88 76 87 06 07 06 5B 5B BF EF",
+     "Tue 17:17, level 1, shows 22.0 F, MANUAL, FILTER, I, fan, bypass, house, supply air, exhaust air"},
+    {"3C 88 16 87 06 07 06 5B 5B BF E1",
+     "Tue 17:17, level 1, shows 22.0 deg, MANUAL, fan, house, supply air, exhaust air"},
+    {"3C 88 16 87 06 07 06 00 00 00 F4", "Tue 17:17, level 1, MANUAL, fan, X1, X3, house, supply air, exhaust air"},
     {"3C 00 00 00 00 00 00 00 00 00 00", ""},
     {"4B 0A 05 00", "slow down 10 %, speed up 5 %, faults 00"},
     {"4C 28 01", "exhaust 40 %, filter full"},
@@ -261,6 +274,12 @@ inline void run_frame_tests()
   CHECK(parse("07 F3 07 F0 00 D2 09 58 3E 07 F3 4E 52 43 0F 28 28 28 88 07 0F 07 F3") ==
         "ACK\nACK\n" + temperatures + "ACK\n");
   CHECK(parse("07 F0 07 F3 00 D2 09 58 3E 4E 52 43 0F 28 28 28 07 F3 88 07 0F") == "ACK\nACK\n" + temperatures);
+  // Also between the 07 and the 0F of the end, and behind the command, where its 07 looks like the length 7.
+  const std::string key = "37 00 00 00 00 00 00 03\n";
+  CHECK(parse("07 F0 00 37 07 00 00 00 00 00 00 03 EE 07 07 F3 0F 07 F3") == "ACK\n" + key + "ACK\n");
+  CHECK(parse("07 F0 00 37 07 F3 07 00 00 00 00 00 00 03 EE 07 0F 07 F3") == "ACK\n" + key + "ACK\n");
+  CHECK(parse("07 F0 00 5A 00 07 07 07 07 F3 0F") == "ACK\n5A\n");
+  CHECK(parse("07 F0 00 9C 01 02 4C 07 07 0F") == "no end marker: 07 F0 00 9C 01 02 4C 07 07 0F\n");
   // One 00 too many, as seen on the line of a ComfoAir 160 with a ComfoSense:
   // before the command, in the data and before the end.
   CHECK(parse("07 F0 00 00 D2 09 58 3E 4E 52 43 0F 28 28 28 88 07 0F") ==
@@ -318,7 +337,7 @@ inline void run_frame_tests()
   }
 
   // Whatever arrives, every byte ends up in one item, and the control path
-  // accepts no frame that the parser does not find as well.
+  // accepts no frame that the parser does not find as well, sometimes later.
   for (unsigned round = 0; round < 20000; round++)
   {
     std::vector<uint8_t> bytes;
@@ -337,30 +356,39 @@ inline void run_frame_tests()
         piece[at] = random();
       else if (kind == 4)
         piece.resize(at);
+      else if (kind == 5)
+        piece.insert(piece.begin() + at, {7, 0xF3});
       bytes.insert(bytes.end(), piece.begin(), piece.end());
     }
     LineParser parser;
     std::vector<uint8_t> seen;
-    unsigned frames = 0;
+    std::vector<std::string> found, accepted;
     auto report = [&](const LineItem &item)
     {
       if (item.type == LineItem::ACK && item.raw_length == 0)
         return; // Its bytes belong to the frame around it.
       seen.insert(seen.end(), item.raw, item.raw + item.raw_length);
-      frames += item.type == LineItem::FRAME;
+      if (item.type == LineItem::FRAME)
+        found.push_back(to_hex(&item.command, 1) + " " + to_hex(item.data, item.length));
     };
     TestComfoAir component;
     uint8_t buffer[MAX_MESSAGE_SIZE]{};
     uint8_t index = 0;
     for (uint8_t byte : bytes)
     {
-      const unsigned before = frames;
       parser.feed(byte, report);
       if (component.checkRx_(buffer, &index, byte) == RX_STATUS_RECEIVED_MESSAGE)
-        CHECK(frames == before + 1);
+        accepted.push_back(to_hex(buffer + 1, 1) + " " + to_hex(buffer + 3, buffer[2]));
     }
     parser.flush(report);
     CHECK(seen == bytes);
+    auto next = found.begin();
+    for (const std::string &frame : accepted)
+    {
+      next = std::find(next, found.end(), frame);
+      CHECK(next != found.end());
+      ++next;
+    }
   }
 }
 

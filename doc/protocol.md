@@ -42,8 +42,12 @@ units reported the bypass fault A5 while they powered the serial adapter.
 - The receiver answers every valid frame with the acknowledge `07 F3`.
 - A unit or wall panel sometimes sends this acknowledge in the middle of a frame
   that is still arriving. The component drops the two bytes and reads the frame to
-  its end, so the frame is not lost. This was seen on a line shared with a wall
-  panel ([wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113)).
+  its end, so the frame is not lost. This was seen with a CC-Ease on a ComfoAir 200
+  ([wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113)),
+  most often around the end of the frame. Between the `07` and the `0F` of the end
+  (`07 07 F3 0F`) it looks like a doubled `07`, and behind the command (`37 07 F3 07`)
+  like the length 7. There the component takes it out only if length and checksum
+  fit without it.
 - The unit answers a request with the next command number, except for the
   messages of the [wall panel](#wall-panel) and of a [Combiflow](#combiflow).
 - The unit drops a command that arrives while it still works on the last one.
@@ -224,7 +228,7 @@ are a value with a point before digit 8.
 | 7 | digit 6 | EWT |
 | 8 | digit 7 | post-heating |
 | 9 | digit 8: `78` "t" = a time delay runs; "A" (would be `77`) = a sensor changes the level, says the manual, not seen yet | point |
-| 10 | 01 degree sign, 02 bypass, 04 X1, 08 X2, 10 X3, 20 house, 40 supply air | exhaust air |
+| 10 | 01 degree sign, 02 bypass (blinks while a temperature is shown), 04, 08 and 10 (X1 to X3) the letter behind the degree sign: 04 + 10 is C, 04 + 08 is F, 20 house, 40 supply air | exhaust air |
 
 A ComfoSense draws its own display and keeps its own clock and mode. The unit
 still sends `3C`, but with MANUAL in every mode and the clock at Saturday 0:00

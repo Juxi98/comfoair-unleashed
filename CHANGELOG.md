@@ -17,12 +17,17 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
   are more, the oldest ones are left out, not the newest ones.
 - The lines of `frame_log` are numbered: a missing number shows that a line was lost.
 - `read_all_data` no longer starts again while it is still reading.
+- `panel_display` writes "level 3 t" instead of "level 3, shows  t" while a time delay runs.
 
 ### Fixed
 
 - The receiver drops an acknowledge (`07 F3`) that a unit or wall panel sends in the middle of a frame it is still
-  receiving, and reads the frame to its end instead of discarding it. Found by thk29 in
-  [wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113).
+  receiving, and reads the frame to its end instead of discarding it. This also works between the `07` and the `0F` of
+  the end and right behind the command, where the acknowledge looks like a part of the frame, and in the recorder.
+  Found by thk29 in [wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113), with
+  captures of a CC-Ease.
+- `panel_display` tells °C from °F and no longer adds "X1, X3", which are parts of the letter C. Found by ChristianGue
+  and thk29 in the same issue.
 
 ## [Unleashed 1.0.0]
 
