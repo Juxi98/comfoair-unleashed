@@ -323,6 +323,35 @@ inline void run_proxy_tests()
   // A full display transaction still works after all of this.
   display_transaction();
 
+  // An acknowledge inside a frame still reaches the other side, ahead of the frame.
+  auto with_ack = [](std::vector<uint8_t> frame, size_t at)
+  {
+    frame.insert(frame.begin() + at, {7, 0xF3});
+    return frame;
+  };
+  auto ack_then = [](const std::vector<uint8_t> &frame)
+  {
+    std::vector<uint8_t> bytes = {7, 0xF3};
+    bytes.insert(bytes.end(), frame.begin(), frame.end());
+    return bytes;
+  };
+  // From the unit, in the data and between the 0x07 and the 0x0F of the end ...
+  for (size_t at : {size_t(7), unit_reply.size() - 1})
+  {
+    display.output.clear();
+    receive(unit, with_ack(unit_reply, at));
+    CHECK(display.output == ack_then(unit_reply));
+  }
+  // ... and from the display, whose frame then goes to the unit as usual.
+  for (size_t at : {size_t(5), set_level_frame(2).size() - 1})
+  {
+    unit.output.clear();
+    receive(display, with_ack(set_level_frame(2), at));
+    CHECK(unit.output == ack_then(set_level_frame(2)) && component.bus_owner_ == TestComfoAir::BusOwner::PROXY);
+    receive(unit, {7, 0xF3});
+  }
+  display_transaction();
+
   // An intermediate ACK must not hand an ESP poll's reply to a waiting display.
   unit.output.clear();
   display.output.clear();
