@@ -1800,6 +1800,7 @@ protected:
       return false;
     memcpy(buffer, candidate, MAX_MESSAGE_SIZE);
     *index = end - 2U;
+    this->nested_ack_ = true;
     return true;
   }
 
@@ -1836,6 +1837,7 @@ protected:
         // assembling the frame instead of discarding it; the checksum still rejects
         // a frame that is truly corrupt.
         *index_u8 -= 1U; // the next byte overwrites the stray 0x07, then its 0xF3
+        this->nested_ack_ = true;
         return_val = RX_STATUS_WRAPPED_BUFFER_INDEX;
       }
       else
@@ -2824,6 +2826,27 @@ protected:
     this->last_display_frame_ = 0;
   }
 
+  // An acknowledge from inside a frame answers the last frame of the other side. Behind a
+  // proxy that side must get it, or it may send the frame again. It cannot wait like a
+  // single one: the frame around it is still being read and takes its place.
+  void forward_nested_ack_(bool from_display)
+  {
+    if (!this->has_proxy_uart_)
+      return;
+    if (from_display)
+    {
+      this->forward_display_ack_();
+      return;
+    }
+    if (this->bus_owner_ != BusOwner::ESP)
+    {
+      this->send_ack_to_(this->uart_proxy_);
+      this->last_display_frame_ = millis();
+    }
+    if (this->expected_reply_ == 0)
+      this->release_bus_();
+  }
+
   void flush_pending_proxy_command_()
   {
     if (!this->proxy_msg_pending_)
@@ -2854,7 +2877,11 @@ protected:
       if (!from_display)
         this->last_unit_rx_ = millis();
       this->recorder_.receive(from_display ? FrameSource::PANEL : FrameSource::UNIT, rx_byte_u8);
-      switch (this->checkRx_(buf, idx, rx_byte_u8))
+      this->nested_ack_ = false;
+      const rx_status status = this->checkRx_(buf, idx, rx_byte_u8);
+      if (this->nested_ack_)
+        this->forward_nested_ack_(from_display);
+      switch (status)
       {
       case RX_STATUS_RECEIVED_ACK:
         if (from_display)
@@ -2935,6 +2962,8 @@ protected:
   uint8_t pending_proxy_msg_[MAX_MESSAGE_SIZE]{};
   bool proxy_msg_pending_{false};
   bool proxy_pending_is_ack_{false};
+  // checkRx_ took an acknowledge out of a frame with the last byte.
+  bool nested_ack_{false};
   bool has_proxy_uart_{false};
   BusOwner bus_owner_{BusOwner::IDLE};
   uint8_t expected_reply_{0};

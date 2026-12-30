@@ -26,6 +26,8 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
   the end and right behind the command, where the acknowledge looks like a part of the frame, and in the recorder.
   Found by thk29 in [wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113), with
   captures of a CC-Ease.
+- With `proxy_uart`, an acknowledge from inside a frame now reaches the other side as well. Before, it was taken
+  out and dropped, so the sender of the last frame did not learn that it had arrived.
 - `panel_display` tells °C from °F and no longer adds "X1, X3", which are parts of the letter C. Found by ChristianGue
   and thk29 in the same issue.
 
