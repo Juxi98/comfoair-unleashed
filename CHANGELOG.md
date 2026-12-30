@@ -28,6 +28,8 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
   captures of a CC-Ease.
 - `panel_display` tells °C from °F and no longer adds "X1, X3", which are parts of the letter C. Found by ChristianGue
   and thk29 in the same issue.
+- With `proxy_uart`, a poll that finds the bus busy now goes out in the next gap. Before, it was left out until the
+  next one, and with a panel that asks all the time hardly any poll got through.
 
 ## [Unleashed 1.0.0]
 

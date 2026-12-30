@@ -416,7 +416,13 @@ public:
     // pause after a control command.
     if (this->queued_command_count_ != 0 || this->in_display_quiet_window_() || this->in_control_gap_() ||
         (this->has_proxy_uart_ && (this->proxy_msg_pending_ || this->bus_owner_ != BusOwner::IDLE)))
+    {
+      // A panel behind the proxy asks almost without a pause, so the bus is rarely free
+      // just now: loop() runs the update in the next gap. Queued commands go first.
+      if (this->has_proxy_uart_ && this->queued_command_count_ == 0)
+        this->update_deferred_ = true;
       return;
+    }
     // A wall panel on the same line polls every 200 ms: wait for its pause
     // (loop() runs the update then).
     if (!this->send_window_open_())

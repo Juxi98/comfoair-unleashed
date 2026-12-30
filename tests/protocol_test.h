@@ -371,6 +371,36 @@ inline void run_proxy_tests()
   }
 }
 
+// A wall panel behind the proxy keeps the bus busy most of the time.
+inline void run_proxy_poll_tests()
+{
+  using namespace esphome;
+  TestUART unit, display;
+  TestComfoAir component;
+  component.set_uart_parent(&unit);
+  component.set_proxy_uart_component(&display);
+  auto receive = [&](TestUART &from, const std::vector<uint8_t> &bytes)
+  {
+    from.input.assign(bytes.begin(), bytes.end());
+    component.loop();
+  };
+
+  // A poll that finds the bus busy goes out in the next gap, not 2 s later.
+  receive(display, expected_frame(CMD_GET_TEMPERATURES, {}));
+  CHECK(component.bus_owner_ == TestComfoAir::BusOwner::PROXY);
+  unit.output.clear();
+  component.update_counter_ = 3; // The ventilation level.
+  component.update();
+  CHECK(unit.output.empty() && component.update_counter_ == 3 && component.update_deferred_);
+  receive(unit, expected_frame(RES_GET_TEMPERATURES, {84, 84, 92, 74, 88, 15, 0, 0, 0}));
+  receive(display, {7, 0xF3});
+  std::vector<uint8_t> ack_and_poll = {7, 0xF3};
+  const auto poll = expected_frame(CMD_GET_VENTILATION_LEVEL, {});
+  ack_and_poll.insert(ack_and_poll.end(), poll.begin(), poll.end());
+  CHECK(unit.output == ack_and_poll && component.update_counter_ == 4);
+  CHECK(component.bus_owner_ == TestComfoAir::BusOwner::ESP && !component.update_deferred_);
+}
+
 // Synthetic fixtures based on doc/protocol.md; these are not captured unit traffic.
 inline void run_decoder_tests()
 {
@@ -2064,6 +2094,7 @@ inline void run_protocol_tests()
   }
   run_decoder_tests();
   run_proxy_tests();
+  run_proxy_poll_tests();
   run_control_tests();
   run_extension_tests();
   run_key_tests();
