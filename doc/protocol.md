@@ -40,6 +40,10 @@ units reported the bypass fault A5 while they powered the serial adapter.
   length of `07` is not doubled. How a unit sends a checksum of `07` is not
   known; this component sends it doubled and accepts both.
 - The receiver answers every valid frame with the acknowledge `07 F3`.
+- A unit or wall panel sometimes sends this acknowledge in the middle of a frame
+  that is still arriving. The component drops the two bytes and reads the frame to
+  its end, so the frame is not lost. This was seen on a line shared with a wall
+  panel ([wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113)).
 - The unit answers a request with the next command number, except for the
   messages of the [wall panel](#wall-panel) and of a [Combiflow](#combiflow).
 - The unit drops a command that arrives while it still works on the last one.

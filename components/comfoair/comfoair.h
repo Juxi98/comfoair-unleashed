@@ -1799,9 +1799,21 @@ protected:
     else if (*index_u8 > 1U && !escaped_marker_(rxBuffer, *index_u8) && rxBuffer[*index_u8 - 1] == 0x07 &&
              rxBuffer[*index_u8] == 0xF3)
     {
-      // received ACK
-      return_val = RX_STATUS_RECEIVED_ACK;
-      *index_u8 = 0U;
+      if (rxBuffer[0] == 0x07 && rxBuffer[1] == 0xF0)
+      {
+        // An ACK (0x07 0xF3) interleaved into a frame that is still being received,
+        // seen when a wall panel shares the line. Drop the two ACK bytes and keep
+        // assembling the frame instead of discarding it; the checksum still rejects
+        // a frame that is truly corrupt.
+        *index_u8 -= 1U; // the next byte overwrites the stray 0x07, then its 0xF3
+        return_val = RX_STATUS_WRAPPED_BUFFER_INDEX;
+      }
+      else
+      {
+        // received ACK
+        return_val = RX_STATUS_RECEIVED_ACK;
+        *index_u8 = 0U;
+      }
     }
     else if (*index_u8 > 1U && !escaped_marker_(rxBuffer, *index_u8) && rxBuffer[*index_u8 - 1] == 0x07 &&
              rxBuffer[*index_u8] == 0xF0)

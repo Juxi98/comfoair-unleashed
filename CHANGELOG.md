@@ -18,6 +18,12 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
 - The lines of `frame_log` are numbered: a missing number shows that a line was lost.
 - `read_all_data` no longer starts again while it is still reading.
 
+### Fixed
+
+- The receiver drops an acknowledge (`07 F3`) that a unit or wall panel sends in the middle of a frame it is still
+  receiving, and reads the frame to its end instead of discarding it. Found by thk29 in
+  [wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113).
+
 ## [Unleashed 1.0.0]
 
 December 2026. The first version, compared here with version 1.1.0 of the original and its
