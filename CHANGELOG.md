@@ -8,6 +8,7 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
 
 ### Added
 
+- `panel_display_raw`: the 10 bytes of the display of a CC-Ease as HEX text, for a dashboard that draws the panel.
 - [Recorder](doc/recording.md#record-in-home-assistant): `start_recording()` for lambdas, so that a recording with
   `changed_frame` has the values at the start, too.
 

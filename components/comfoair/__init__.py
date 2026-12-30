@@ -580,6 +580,7 @@ helper_comfoair = {
         "connector_board_version": _diagnostic_text_schema(),
         "component_version": _diagnostic_text_schema(),
         "cc_ease_version": _diagnostic_text_schema(),
+        "panel_display_raw": _diagnostic_text_schema("mdi:dock-window"),
         "last_error": _diagnostic_text_schema(ICON_ALERT),
         "second_last_error": _diagnostic_text_schema(ICON_ALERT),
         "third_last_error": _diagnostic_text_schema(ICON_ALERT),
