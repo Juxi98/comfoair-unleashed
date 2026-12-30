@@ -748,6 +748,23 @@ class OptionTests(unittest.TestCase):
         self.assertIn("set_panel_clock_time(", generated)
         self.assertIn("set_sync_panel_clock(", generated)
 
+    def test_glitch_filter(self):
+        """glitch_filter is off unless set, and only there for an ESP32-S3."""
+        result, generated = self.run_config(generate=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("USE_COMFOAIR_GLITCH_FILTER", generated)
+
+        result, generated = self.run_config(entities={"glitch_filter": True}, generate=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("USE_COMFOAIR_GLITCH_FILTER", generated)
+
+        self.extra = {"esp32": {"board": "esp32dev", "framework": {"type": "esp-idf"}}}
+        result, _ = self.run_config(
+            entities={"glitch_filter": True}, uart={"tx_pin": "GPIO17", "rx_pin": "GPIO16"}
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("glitch_filter needs an ESP32-S3", result.stdout + result.stderr)
+
 
 class DocumentationTests(unittest.TestCase):
     """The list of all options is complete."""

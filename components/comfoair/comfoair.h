@@ -14,6 +14,7 @@
 #include "esphome/components/select/select.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/switch/switch.h"
+#include "glitch_filter.h"
 #ifdef USE_TEXT
 #include "esphome/components/text/text.h"
 #endif
@@ -298,6 +299,10 @@ public:
 
   void setup() override
   {
+#ifdef USE_COMFOAIR_GLITCH_FILTER
+    for (auto *bus : {this->parent_, this->proxy_bus_, this->uart_tap_})
+      enable_glitch_filter(bus);
+#endif
     this->started_at_ = millis();
     // Start with Fan only; never publish the default (Off).
     this->mode = climate::CLIMATE_MODE_FAN_ONLY;
@@ -395,6 +400,9 @@ public:
     ESP_LOGCONFIG(TAG, "ComfoAir:");
     ESP_LOGCONFIG(TAG, "  Component version: %s (ComfoAir Unleashed)", COMFOAIR_COMPONENT_VERSION);
     ESP_LOGCONFIG(TAG, "  Communication timeout: %u ms", static_cast<unsigned>(this->communication_timeout_));
+#ifdef USE_COMFOAIR_GLITCH_FILTER
+    ESP_LOGCONFIG(TAG, "  Glitch filter: on");
+#endif
     // At boot this runs before the unit has answered the version requests;
     // each version is also logged when it arrives.
     if (!this->bootloader_version_received_ && !this->firmware_version_received_ &&
@@ -633,6 +641,7 @@ public:
   void set_proxy_uart_component(uart::UARTComponent *proxy)
   {
     this->uart_proxy_.set_uart_parent(proxy);
+    this->proxy_bus_ = proxy;
     this->has_proxy_uart_ = true;
   }
   // Receives what a wall panel sends to the unit, for the recorder only.
@@ -3164,6 +3173,7 @@ protected:
   uint8_t undecoded_reply_count_{0};
 #endif
   uart::UARTDevice uart_proxy_;
+  uart::UARTComponent *proxy_bus_{nullptr};
   uart::UARTComponent *uart_tap_{nullptr};
   FrameRecorder recorder_;
   Accessories accessories_;

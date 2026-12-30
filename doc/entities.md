@@ -14,7 +14,7 @@ shows an error. If the level has the option already, what you write wins. Only `
 level; `filters: !remove` takes them away. Then press **Install** again.
 
 There are 247 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
-154 are new. There are also [nine options](#options-without-a-value-of-their-own) that change how the rest works.
+154 are new. There are also [ten options](#options-without-a-value-of-their-own) that change how the rest works.
 
 The climate entity is always there. With it you choose the fan level and the comfort temperature. What you
 can adjust on it: [controls](controls.md).
@@ -341,6 +341,7 @@ rest works. More about them: [controls](controls.md), [recorder](recording.md).
 | `communication_timeout` | after this time without an answer `connected` goes off. Normally 90 seconds | original | **yes**, with 90 seconds |
 | `proxy_uart` | the wall panel is connected through the ESP | original | **yes**, on a ComfoAir 200 with a CC-Ease |
 | `tap_uart` | the recorder also listens to the wall panel | **new** | not yet |
+| `glitch_filter: true` | ESP32-S3 only: the UARTs of the ESP [ignore short pulses](recording.md#short-pulses-on-the-line). Normally off | **new** | **yes**, on a ComfoAir 200 with a CC-Ease |
 
 ## What no level contains
 
@@ -356,6 +357,7 @@ rest works. More about them: [controls](controls.md), [recorder](recording.md).
   [more wiring](recording.md#hear-the-wall-panel).
 - `climate_off_mode`, `climate_fan_presets`: they cannot be disabled in Home Assistant. Read about
   [Off](controls.md#off) and the [warning](controls.md#boost-ventilation-and-single-fans) before you add them.
+- `glitch_filter`: only for a disturbed line, and only on an ESP32-S3.
 - `climate_absent_fan_mode`, `climate_auto_fan_mode`, `climate_temperature_source`,
   `efficiency_min_temperature_difference`, `communication_timeout`: the normal values are right for most homes.
 

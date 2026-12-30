@@ -206,6 +206,19 @@ comfoair:
   proxy_uart: uart_proxy
 ```
 
+### Short pulses on the line
+
+With a CC-Ease on `proxy_uart` we saw pulses of about 2 µs on the line it sends on, while the ESP
+sent to it. On an ESP32-S3, the UARTs can ignore such pulses:
+
+```yaml
+comfoair:
+  glitch_filter: true
+```
+
+Pulses shorter than 8 µs then do not count; a bit at 9600 baud lasts 104 µs. It is off unless you
+set it, and it applies to all UARTs of this component.
+
 These options show the most useful values of a panel as entities. They need one of the two
 ways above:
 

@@ -9,6 +9,7 @@ uart:
     tx_pin: GPIO17
     rx_pin: GPIO16
 comfoair:
+  glitch_filter: false # only for the ESP32-S3
   frame_log:
     name: Frame log
   frame_catalogue:
