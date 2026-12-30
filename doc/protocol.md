@@ -43,8 +43,8 @@ units reported the bypass fault A5 while they powered the serial adapter.
 - A unit or wall panel sometimes sends this acknowledge in the middle of a frame
   that is still arriving. The component drops the two bytes and reads the frame to
   its end, so the frame is not lost. This was seen with a CC-Ease on a ComfoAir 200
-  ([wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113)),
-  most often around the end of the frame. Between the `07` and the `0F` of the end
+  ([wichers/esphome-comfoair#113](https://github.com/wichers/esphome-comfoair/issues/113)).
+  Between the `07` and the `0F` of the end
   (`07 07 F3 0F`) it looks like a doubled `07`, and behind the command (`37 07 F3 07`)
   like the length 7. There the component takes it out only if length and checksum
   fit without it.
@@ -106,6 +106,10 @@ switch kept the fans on high, but not during a boost started at the panel or ove
 RS232. On the ComfoAir 160, P17 stayed 0 during two boosts started by the fan key
 from the ESP and during two started with the party timer. The manual of the ComfoAir 160 names
 no P17, so P17 may mean something else there, perhaps the summer mode.
+On a WHR 950 with a radio remote control, P15 was on during its timer of 10 minutes and P16
+during those of 30 and 60 minutes. P94 was on while the remote was set to Auto (CO2) and off at a fixed level
+([wichers/esphome-comfoair#109](https://github.com/wichers/esphome-comfoair/issues/109)). The party
+timer of the ComfoSense at the ComfoAir 160 sets neither P15 nor P16.
 
 ### When the bypass opens
 

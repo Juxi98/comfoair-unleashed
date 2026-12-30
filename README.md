@@ -23,7 +23,8 @@ filter, faults and settings, and changes the level and the settings. The wall pa
 | Models | Status | Protocol and support |
 | --- | --- | --- |
 | Zehnder ComfoAir 160 | **Tested** | ComfoAir serial protocol, firmware v1.40, with a ComfoSense 67 connected |
-| Zehnder ComfoAir 200, 350, 500, 550 | Should work, not tested | Same protocol. The original was tested on a [350](https://github.com/wichers/esphome-comfoair/blob/v1.1.0/doc/hardware.md) |
+| Zehnder ComfoAir 200 | Should work, not tested | Same protocol. Messages recorded between a 200 and its CC-Ease were [read correctly on a computer](https://github.com/wichers/esphome-comfoair/issues/113) |
+| Zehnder ComfoAir 350, 500, 550 | Should work, not tested | Same protocol. The original was tested on a [350](https://github.com/wichers/esphome-comfoair/blob/v1.1.0/doc/hardware.md) |
 | Zehnder ComfoD 300, 350, 450, 550 | Should work, not tested | Same protocol, supported by the original |
 | Zehnder WHR 930, WHR 950 | Should work, not tested | Same protocol, supported by the original. Old boards that send shorter answers are not supported |
 | Zehnder ComfoAir G90-300 | Not compatible | RS485/ComfoControl Avignon protocol; see [gunzebe/zehnder-comfoair-ha](https://github.com/gunzebe/zehnder-comfoair-ha) for a Home Assistant/MQTT alternative with an RS485 mode |
