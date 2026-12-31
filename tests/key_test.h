@@ -361,16 +361,22 @@ inline void run_key_tests()
   }
 
   {
-    // The same when the last level was sent more than 24.8 days ago, or none since the start.
-    KeyRig rig;
-    rig.start();
-    rig.component.level_written_at_ = millis() - 0x90000000UL;
-    rig.boost_on();
-    rig.show(0x06);
-    CHECK(rig.sent() == boost_on);
-    rig.boost.turn_on();
-    rig.show(0x06);
-    CHECK(rig.sent().empty() && rig.component.boost_goal_.active && rig.component.boost_goal_.attempts == 1);
+    // The same however long ago the last level was sent, or none since the start. The ages
+    // are after 24.8 days, and after millis() started again at 0: then an old time can
+    // look newer than the press.
+    for (uint32_t age : {0x90000000UL, 0xFFFFFFFFUL, 0UL})
+    {
+      KeyRig rig;
+      rig.start();
+      rig.boost_on();
+      rig.show(0x06);
+      CHECK(rig.sent() == boost_on);
+      rig.elapse(1500);
+      rig.component.level_written_at_ = millis() - age;
+      rig.boost.turn_on();
+      rig.show(0x06);
+      CHECK(rig.sent().empty() && rig.component.boost_goal_.active && rig.component.boost_goal_.attempts == 1);
+    }
   }
 
   {

@@ -927,7 +927,7 @@ protected:
     // Auto is not checked: the unit then reports the level the panel chose.
     this->requested_level_ = level == 0 ? -1 : level;
     this->level_retries_ = LEVEL_RETRIES;
-    this->level_written_at_ = millis();
+    this->level_written_();
   }
 
   // True while a fan level write without a proxy is queued or not confirmed.
@@ -990,7 +990,7 @@ protected:
     this->level_retries_--;
     ESP_LOGW(TAG, "Unit reports level %u instead of %d, sending it again", reported, this->requested_level_);
     if (this->send_level_command_(static_cast<uint8_t>(this->requested_level_)))
-      this->level_written_at_ = millis();
+      this->level_written_();
   }
 
   bool set_comfort_temperature_(float temperature)
@@ -1284,7 +1284,14 @@ protected:
     uint8_t target{0};
     uint8_t before{0}; // state shown before the last attempt
     uint8_t attempts{0};
-    uint32_t since{0}; // start, or last attempt
+    uint32_t since{0};         // start, or last attempt
+    bool level_written{false}; // a level was sent after that
+
+    void restart()
+    {
+      this->since = millis();
+      this->level_written = false;
+    }
   };
 
   bool keys_used_() const
@@ -1354,18 +1361,23 @@ protected:
     }
   }
 
+  void level_written_()
+  {
+    this->level_written_at_ = millis();
+    this->boost_goal_.level_written = this->fans_goal_.level_written = true;
+  }
+
   void start_key_goal_(KeyGoal &goal, uint8_t target)
   {
     // The same wish again must not press the key again, unless a level sent since
-    // has ended the boost. Compare the ages: without a level sent since the start, its
-    // time is 0, and a signed difference turns around after 24.8 days.
-    const uint32_t now = millis();
-    if (goal.active && goal.target == target && now - this->level_written_at_ >= now - goal.since)
+    // has ended the boost. A flag tells that, not the times: millis() starts again at 0
+    // after 49.7 days, and without a level sent since the start there is no time.
+    if (goal.active && goal.target == target && !goal.level_written)
       return;
     goal = KeyGoal{};
     goal.active = true;
     goal.target = target;
-    goal.since = millis();
+    goal.restart();
     // Ask for the display and for the level.
     this->key_releases_ = std::max<uint8_t>(this->key_releases_, 1);
     this->refresh_level_ = true;
@@ -1473,12 +1485,13 @@ protected:
   {
     if (this->init_wanted_ >= 0)
     {
-      this->boost_goal_.since = this->fans_goal_.since = millis(); // They wait.
+      this->boost_goal_.restart(); // They wait.
+      this->fans_goal_.restart();
       this->check_init_mode_();
     }
     else if (this->boost_goal_.active)
     {
-      this->fans_goal_.since = millis(); // Its time starts after the boost.
+      this->fans_goal_.restart(); // Its time starts after the boost.
       this->check_key_goal_(this->boost_goal_, true);
     }
     else if (this->fans_goal_.active)
@@ -1561,7 +1574,7 @@ protected:
     }
     goal.before = shown;
     goal.attempts++;
-    goal.since = millis(); // Sending can take several ms.
+    goal.restart(); // Sending can take several ms.
   }
 
   // The display of a CC-Ease (0x3C, at least 10 bytes). The upper bits of the
@@ -2663,7 +2676,8 @@ protected:
     }
     if (command == CMD_SET_LEVEL)
     {
-      this->level_written_at_ = this->display_changed_at_ = millis();
+      this->level_written_();
+      this->display_changed_at_ = this->level_written_at_;
       this->display_settling_ = true; // A level can end a boost.
       this->reported_level_ = data[0];
     }

@@ -33,7 +33,7 @@ on its own, starting at 1.0.0. What changed in the original up to its version 1.
 - With `proxy_uart`, a poll that finds the bus busy now goes out in the next gap. Before, it was left out until the
   next one, and with a panel that asks all the time hardly any poll got through. By thk29.
 - Asking for the boost a second time could press the key a second time, if the ESP had been running for more than 24.8 days
-  and had not sent a level since the start. Found by thk29.
+  and had not sent a level since the start, and in a few seconds every 49.7 days. Found by thk29 and bruvv.
 
 ## [Unleashed 1.0.0]
 
