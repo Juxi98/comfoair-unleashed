@@ -600,7 +600,7 @@ private:
 
 inline float raw_temperature(uint8_t raw) { return raw / 2.0f - 20.0f; }
 
-// The unit's week starts on Saturday.
+// The unit's week starts on Saturday: 0 here and in the display, 1 in the messages 0x35 and 0x38.
 inline const char *weekday_name(uint8_t day)
 {
   static const char *const names[] = {"Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"};
@@ -894,8 +894,8 @@ inline void describe_message(uint8_t command, const uint8_t *d, TextWriter &out)
       out.item("%u: %.1f V", i + 1, d[i] / 25.5f);
     break;
   case CMD_GET_CC_EASE_PARAMETERS:
-    out.add("%s %u:%02u, room %.1f C, panel v%u.%02u", weekday_name(d[0]), d[1], d[2], raw_temperature(d[3]), d[4] >> 4,
-            d[4] & 0x0F);
+    out.add("%s %u:%02u, room %.1f C, panel v%u.%02u", weekday_name(d[0] - 1), d[1], d[2], raw_temperature(d[3]),
+            d[4] >> 4, d[4] & 0x0F);
     break;
   case CMD_CCEASE_BUTTON_STATUS:
   {
@@ -909,7 +909,7 @@ inline void describe_message(uint8_t command, const uint8_t *d, TextWriter &out)
     break;
   }
   case CMD_SET_PARAMETER:
-    out.add("%s %u:%02u, backlight %u %%, timeout %u", weekday_name(d[0]), d[1], d[2], d[4], d[3]);
+    out.add("%s %u:%02u, backlight %u %%, timeout %u", weekday_name(d[0] - 1), d[1], d[2], d[4], d[3]);
     break;
   case CMD_GET_RF_COMMAND:
     describe_rf_telegram(d, out);

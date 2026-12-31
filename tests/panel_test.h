@@ -374,7 +374,7 @@ inline void run_heard_tests()
     line.input.assign(frame.begin(), frame.end());
     component.loop();
   };
-  const auto parameters = expected_frame(0x35, {2, 9, 5, 83, 0x12});
+  const auto parameters = expected_frame(0x35, {3, 9, 5, 83, 0x12});
   hear(uart, parameters); // Only a panel sends it.
   CHECK(!room.has_state() && !version.has_state());
   hear(tap, parameters);

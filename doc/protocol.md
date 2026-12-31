@@ -10,7 +10,7 @@ in the order they are sent. `(2)` or `(3)` is a number of that many bytes, high
 byte first. °C* is a temperature sent as (°C + 20) x 2.
 
 Most rows are confirmed by captures or by this component reading a real unit.
-Not confirmed, because no capture of them was found: `33`, `35`, `38`, `39`,
+Not confirmed, because no capture of them was found: `33`, `39`,
 `9F`, `ED`, Combiflow, test mode and bootloader. `12`, `14`, `98` and
 `AA` were only seen filled with zeros. Users of other projects report that `ED` works.
 
@@ -204,7 +204,7 @@ A CC-Ease sends `37` with zeros while no key is pressed.
 | From the panel | Length | Data | Answer of the unit |
 | --- | --- | --- | --- |
 | `33` get data | 0 | | one of `38` `3E` `40` `98` `9C` `AA` `CE` `D2` `E0` `E2` `EC` |
-| `35` clock | 5 | weekday (0 Saturday to 6 Friday), hour, minute, room temperature (°C*), panel version | `3C` |
+| `35` clock | 5 | weekday (1 Saturday to 7 Friday), hour, minute, room temperature (°C*), panel version | `3C` |
 | `37` keys | 7 | how long each key is held, in 16 ms: fan, mode, clock, temperature, plus, minus; status (01 blinking on) | `3C` |
 | `39` radio | 16 | a [radio telegram](#radio) the panel received | `40` |
 
@@ -237,6 +237,9 @@ are a value with a point before digit 8.
 A ComfoSense draws its own display and keeps its own clock and mode. The unit
 still sends `3C`, but with MANUAL in every mode and the clock at Saturday 0:00
 (ComfoAir 160 and Wernig G90-380, both with a ComfoSense 67).
+
+The unit does not count the time itself. On the ComfoAir 160 it kept a time that was set with the
+clock key, but the clock stood still. It went on when the ESP sent the time with `35` once a minute.
 
 Recorded on the ComfoAir 160 (v1.40) while the ComfoSense 67 was used:
 

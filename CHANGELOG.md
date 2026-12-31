@@ -37,6 +37,7 @@ January 2027. Mostly for units with a CC-Ease. thk29 tested it on a ComfoAir 200
   and thk29 in the same issue.
 - With `proxy_uart`, a poll that finds the bus busy now goes out in the next gap. Before, it was left out until the
   next one, and with a panel that asks all the time hardly any poll got through. By thk29.
+- The recorder and `panel_clock` name the right weekday in the clock messages `35` and `38`. It was one day late.
 - Asking for the boost a second time could press the key a second time, if the ESP had been running for more than 24.8 days
   and had not sent a level since the start, and in a few seconds every 49.7 days. Found by thk29 and bruvv.
 

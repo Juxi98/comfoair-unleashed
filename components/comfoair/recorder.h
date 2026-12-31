@@ -419,7 +419,7 @@ private:
       if (this->panel_clock_ != nullptr)
       {
         TextWriter clock(text, sizeof(text));
-        clock.add("%s %u:%02u", weekday_name(data[0]), data[1], data[2]);
+        clock.add("%s %u:%02u", weekday_name(data[0] - 1), data[1], data[2]);
         this->panel_clock_->publish_state(text);
       }
     }
