@@ -57,7 +57,7 @@ static const uint8_t MAX_MESSAGE_SIZE = 70U;
 static const uint8_t MAX_PROTOCOL_DATA_SIZE = (MAX_MESSAGE_SIZE - 9U) / 2U;
 
 static const char *TAG = "comfoair";
-static constexpr char COMFOAIR_COMPONENT_VERSION[] = "1.0.0";
+static constexpr char COMFOAIR_COMPONENT_VERSION[] = "1.1.0";
 
 // Settings behind ComfoAirSettingNumber. 0..7 are the bytes of the time delay
 // reply (0xCA) and write (0xCB), in that order.

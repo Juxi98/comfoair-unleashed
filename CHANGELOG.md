@@ -4,7 +4,9 @@ ComfoAir Unleashed is based on [wichers/esphome-comfoair](https://github.com/wic
 on its own, starting at 1.0.0. What changed in the original up to its version 1.1.0 is in
 [its own changelog](https://github.com/wichers/esphome-comfoair/blob/v1.1.0/CHANGELOG.md).
 
-## [Unreleased]
+## [Unleashed 1.1.0]
+
+January 2027. Mostly for units with a CC-Ease. thk29 tested it on a ComfoAir 200.
 
 ### Added
 

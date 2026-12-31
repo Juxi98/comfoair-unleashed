@@ -23,8 +23,8 @@ Built, but not tried on a unit that has these parts: the [accessories](accessori
 (analog inputs, radio input, ground heat exchanger, post-heating, kitchen hood, enthalpy
 exchanger, cooling unit), the values heard from a wall panel or a radio remote control, or sent to a
 Combiflow, and most of the [keys](controls.md#keys-init-and-panel-lock). A first test that changes little: on a unit whose analog
-input 2 is off, change `analog_input_2_setpoint` by 1 % and back, and look at the reply `9E`. In this project `proxy_uart` and
-`tap_uart` have only run in the software tests, never on a real unit.
+input 2 is off, change `analog_input_2_setpoint` by 1 % and back, and look at the reply `9E`. `tap_uart` has only
+run in the software tests, never on a real unit.
 
 ## Keys
 

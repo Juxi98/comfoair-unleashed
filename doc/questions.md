@@ -33,7 +33,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/Juxi98/comfoair-unleashed
-      ref: v1.0.0
+      ref: v1.1.0
     components: [comfoair]
 
 uart:

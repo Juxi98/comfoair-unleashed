@@ -339,7 +339,7 @@ rest works. More about them: [controls](controls.md), [recorder](recording.md).
 | `climate_temperature_source` | which temperature the climate entity shows: supply air or return air | original | **yes**, with supply air |
 | `efficiency_min_temperature_difference` | below this difference between inside and outside the two values in % are not calculated. Normally 5 °C | **new** | **yes** |
 | `communication_timeout` | after this time without an answer `connected` goes off. Normally 90 seconds | original | **yes**, with 90 seconds |
-| `proxy_uart` | the wall panel is connected through the ESP | original | not yet |
+| `proxy_uart` | the wall panel is connected through the ESP | original | **yes**, on a ComfoAir 200 with a CC-Ease |
 | `tap_uart` | the recorder also listens to the wall panel | **new** | not yet |
 
 ## What no level contains

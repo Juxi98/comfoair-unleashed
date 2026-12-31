@@ -23,7 +23,7 @@ filter, faults and settings, and changes the level and the settings. The wall pa
 | Models | Status | Protocol and support |
 | --- | --- | --- |
 | Zehnder ComfoAir 160 | **Tested** | ComfoAir serial protocol, firmware v1.40, with a ComfoSense 67 connected |
-| Zehnder ComfoAir 200 | Should work, not tested | Same protocol. Messages recorded between a 200 and its CC-Ease were [read correctly on a computer](https://github.com/wichers/esphome-comfoair/issues/113) |
+| Zehnder ComfoAir 200 | **Tested** by thk29 | With a CC-Ease connected through the ESP (`proxy_uart`): all values, the boost and the level. [Report](https://github.com/wichers/esphome-comfoair/issues/113) |
 | Zehnder ComfoAir 350, 500, 550 | Should work, not tested | Same protocol. The original was tested on a [350](https://github.com/wichers/esphome-comfoair/blob/v1.1.0/doc/hardware.md) |
 | Zehnder ComfoD 300, 350, 450, 550 | Should work, not tested | Same protocol, supported by the original |
 | Zehnder WHR 930, WHR 950 | Should work, not tested | Same protocol, supported by the original. Old boards that send shorter answers are not supported |
@@ -37,7 +37,7 @@ here either; use RS232.
 
 **Wall panels.** A ComfoSense or CC-Ease can stay connected to the unit. This was tested with a
 ComfoSense 67. The panel can also be connected [through the ESP](doc/recording.md#hear-the-wall-panel)
-(`proxy_uart`); that was not tested here.
+(`proxy_uart`). thk29 tested that with a CC-Ease on a ComfoAir 200.
 
 **Do you have another model?** Then your report is worth a lot, even if everything works. Install the YAML
 [below](#2-software), which changes no setting by itself, and fill in
@@ -100,7 +100,7 @@ substitutions:
 packages:
   level:
     url: https://github.com/Juxi98/comfoair-unleashed
-    ref: v1.0.0
+    ref: v1.1.0
     files: [examples/easy.yaml]
 ```
 
@@ -200,7 +200,7 @@ the unit once for everything it is known to report, and changes nothing. The res
 
 ## Update, or switch from the original
 
-The log of the ESP names the version that runs on it, for example `Component version: 1.0.0 (ComfoAir Unleashed)`.
+The log of the ESP names the version that runs on it, for example `Component version: 1.1.0 (ComfoAir Unleashed)`.
 The option `component_version` shows it in Home Assistant. On `main`, changes made since the last version show the
 same number.
 
@@ -230,24 +230,26 @@ What changed is in the [changelog](CHANGELOG.md).
 | Start the commissioning (INIT), lock the wall panel | | yes |
 | Accessories such as analog inputs and post-heating. **Not tested** | some values | values and settings |
 | Send in the pauses of a ComfoSense, check a new level and new fan speeds, and send them again if they got lost | only reads them back | yes |
-| Wall panel connected through the ESP (`proxy_uart`) | yes | yes, not tested here |
+| Wall panel connected through the ESP (`proxy_uart`) | yes | yes, tested with a CC-Ease |
+| Set the clock of a CC-Ease that is connected through the ESP | | yes |
 | Record and explain the messages on the serial line | | yes |
 | [Description of every known message](doc/protocol.md) | most of them, in the program code | yes |
 
 The [list of all options](doc/entities.md) says for each one whether it comes from the original or is new, and
 whether it was tested.
 
-**What it cannot do:** the weekly programs, the clock and switching a kitchen hood stay in the panel. Home
+**What it cannot do:** the weekly programs, the clock of a ComfoSense and switching a kitchen hood stay in the panel. Home
 Assistant can take over the weekly program with a schedule.
 
 ### What is tested
 
 | Group | Functions |
 | --- | --- |
-| **Works on the tested unit** | temperatures, fans, level, fan speeds, boost, single fans, Off, comfort temperature, filter interval, frost protection level, unit size, bypass installed, faults, operating hours, versions, self-test, INIT, panel lock, recorder |
-| **Included, not tried yet** | reset of the filter hours, of the faults and of all settings; weeks until the filter warning; some values of the display; most keys of a CC-Ease; `key_status`, `proxy_uart`, `tap_uart` |
+| **Works on the ComfoAir 160** | temperatures, fans, level, fan speeds, boost, single fans, Off, comfort temperature, filter interval, frost protection level, unit size, bypass installed, faults, operating hours, versions, self-test, INIT, panel lock, recorder |
+| **Works on a ComfoAir 200 with a CC-Ease** | temperatures and the other values, boost, level with the keys of the panel, `proxy_uart`, `panel_display_raw`, `sync_panel_clock` |
+| **Included, not tried yet** | reset of the filter hours, of the faults and of all settings; weeks until the filter warning; some values of the display; most keys of a CC-Ease; `key_status`, `tap_uart` |
 | **Does not work there** | changing the left or right type, the RS232 mode "PC only": the unit ignores both |
-| **Included, cannot be tested there** | 134 of the 247 options, for parts the tested unit does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, radio, kitchen hood, bathroom switch, cooling unit or CC-Ease |
+| **Included, cannot be tested there** | 134 of the 247 options, for parts the ComfoAir 160 does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, radio, kitchen hood, bathroom switch, cooling unit or CC-Ease |
 
 Details are in the [release notes](RELEASE_NOTES.md#tested).
 

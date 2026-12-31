@@ -132,7 +132,7 @@ recording over days. Temperatures and fan speeds change all the time, so disable
 the entity when it is not needed. In the level developer it is disabled at first.
 
 It does not show what stays the same. To have the values at the start as well, call
-`id(comfoair_unit).start_recording()` (newer than version 1.0.0) from a lambda: it reads all data, and each message is
+`id(comfoair_unit).start_recording()` (from version 1.1.0 on) from a lambda: it reads all data, and each message is
 recorded once more, changed or not.
 
 ESPHome sends an entity's state at most every 100 ms and then only the last one,
@@ -159,8 +159,8 @@ radio telegrams) are recorded in one of two ways:
 
 - With `proxy_uart` the panel is connected through the ESP, which receives
   everything it sends and passes it on. The two data wires of the panel no longer go to the unit, but to
-  the second channel of the MAX3232 or to a second adapter, and from there to two more pins of the ESP. Not
-  tested here.
+  the second channel of the MAX3232 or to a second adapter, and from there to two more pins of the ESP. Tested
+  with a CC-Ease on a ComfoAir 200.
 - With `tap_uart` the panel stays on the unit's terminals. Connect the RX pin of
   a second UART, through an RS232 level shifter, to the wire on which the panel
   sends. The ESP only listens there, so it cannot disturb the panel. The second
