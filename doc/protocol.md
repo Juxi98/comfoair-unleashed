@@ -210,7 +210,7 @@ A CC-Ease sends `37` with zeros while no key is pressed.
 
 | From the unit | Length | Data |
 | --- | --- | --- |
-| `38` | 5 | weekday, hour, minute, backlight time (always 30, probably seconds), backlight (100 %) |
+| `38` | 5 | weekday (1 Saturday to 7 Friday: a CC-Ease shows Monday for 3), hour, minute, backlight time (always 30, probably seconds), backlight (100 %) |
 | `3C` | 10 | the display of a CC-Ease, see below |
 | `3E` | 4 | RF network address, low byte first |
 | `40` | 21 | a [radio telegram](#radio) to send (16), its network address (4, low byte first), control bits (01 repeat the last one first, 02 wait 250 ms, 04 also listen on that address) |

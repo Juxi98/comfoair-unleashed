@@ -199,6 +199,27 @@ change the level any more, but the ESP can. "Panel" is the normal state, in whic
   `modes:`. `panel` must be one of them, because it is the way back.
 - If something else sets a mode that you do not offer, the select keeps its last state.
 
+## Set the clock of the panel
+
+A CC-Ease behind [`proxy_uart`](recording.md#hear-the-wall-panel) can get its clock from the ESP. The ESP needs the
+time for this, for example from Home Assistant:
+
+```yaml
+time:
+  - platform: homeassistant
+
+comfoair:
+  proxy_uart: uart_proxy
+  sync_panel_clock: # button
+    name: Set panel clock
+```
+
+The panel knows no date and no seconds: it gets the weekday, hour and minute, and keeps counting its own seconds.
+The button therefore sends in the middle of the next minute, and the panel is then off by half a minute at most. It
+does not change by itself for daylight saving time. An automation can press the button for that.
+
+In a lambda you can also write `id(comfoair_unit).write_panel_clock(id(my_time).now());`, which sends at once.
+
 ## Reset of all settings
 
 `settings_reset` sets everything in the unit back to the factory settings (P75). There is no way

@@ -33,6 +33,8 @@ def select_names(generated):
 class ConfigTests(unittest.TestCase):
     """Validate optional entities and the UART contract."""
 
+    extra = {}  # Further top level keys for run_config.
+
     @staticmethod
     def add_uart(config, option, changes):
         """Add a second UART (uart_second) and set proxy_uart or tap_uart to it.
@@ -58,6 +60,7 @@ class ConfigTests(unittest.TestCase):
         """
         config = yaml.safe_load((ROOT / "tests/minimal.yaml").read_text())
         config["external_components"][0]["source"]["path"] = str(ROOT / "components")
+        config.update(self.extra)
         if uart:
             for key, value in uart.items():
                 if value is None:
@@ -78,12 +81,13 @@ class ConfigTests(unittest.TestCase):
             result = subprocess.run(
                 command + [str(path)], capture_output=True, text=True, check=False
             )
-            generated = ""
-            if generate and result.returncode == 0:
-                source = Path(directory) / ".esphome/build/comfoair-minimal/src"
-                generated = (source / "main.cpp").read_text()
-                generated += (source / "esphome/core/defines.h").read_text()
-            return result, generated
+            written = ("main.cpp", "esphome/core/defines.h")
+            if not generate or result.returncode != 0:
+                written = ()
+            source = ".esphome/build/comfoair-minimal/src"
+            return result, "".join(
+                (Path(directory) / source / name).read_text() for name in written
+            )
 
     def test_minimal_without_size_select(self):
         """Issue #97: an omitted select must not create an entity."""
@@ -245,13 +249,15 @@ class ConfigTests(unittest.TestCase):
     def test_all_entities(self):
         """Every supported entity must validate and keep its codegen setter."""
         entities = {key: {"name": key} for keys in ALL_ENTITIES.values() for key in keys}
+        del entities["sync_panel_clock"]  # Needs proxy_uart, see test_sync_panel_clock.
         entities["settings_reset_password"]["password"] = "Not a real one"
         tap = ("tap_uart", {"tx_pin": None})  # Some values come from the wall panel only.
         result, generated = self.run_config(entities=entities, second=tap, generate=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for keys in helper_comfoair.values():
             for key in keys:
-                self.assertIn(f"set_{key}(", generated)
+                if key in entities:
+                    self.assertIn(f"set_{key}(", generated)
         for keys in comfoair.ACCESSORIES.values():
             for key in keys:
                 self.assertRegex(generated, rf"set_accessory\(comfoair::\w+::{key.upper()}, ")
@@ -716,6 +722,31 @@ class PanelTests(unittest.TestCase):
             entities = {"panel_key": {"name": "K"}}
             result, _ = ConfigTests().run_config(entities=entities, second=second)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class OptionTests(unittest.TestCase):
+    """Options that need more than one entity of ComfoAir in the configuration."""
+
+    extra = {}
+    run_config = ConfigTests.run_config
+    add_uart = staticmethod(ConfigTests.add_uart)
+
+    def test_sync_panel_clock(self):
+        """sync_panel_clock sends through the proxy and takes the time of ESPHome."""
+        button = {"sync_panel_clock": {"name": "Set panel clock"}}
+        clock = {"time": [{"platform": "sntp"}], "wifi": {"ap": {}}}
+        self.extra = clock
+        result, _ = self.run_config(entities=button)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("sync_panel_clock needs proxy_uart", result.stdout + result.stderr)
+
+        result, generated = self.run_config(
+            entities=button, second=("proxy_uart", {}), generate=True
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("USE_COMFOAIR_PANEL_CLOCK", generated)
+        self.assertIn("set_panel_clock_time(", generated)
+        self.assertIn("set_sync_panel_clock(", generated)
 
 
 class DocumentationTests(unittest.TestCase):

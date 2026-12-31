@@ -17,6 +17,7 @@ from esphome.components import (
     switch,
     text,
     text_sensor,
+    time,
     uart,
 )
 from esphome.const import (
@@ -28,6 +29,7 @@ from esphome.const import (
     CONF_OPTIONS,
     CONF_PASSWORD,
     CONF_STEP,
+    CONF_TIME_ID,
     CONF_UART_ID,
     DEVICE_CLASS_COLD,
     DEVICE_CLASS_CONNECTIVITY,
@@ -84,6 +86,7 @@ AUTO_LOAD = [
     "text",
 ]
 CONF_PROXY_UART_ID = "proxy_uart"
+CONF_SYNC_PANEL_CLOCK = "sync_panel_clock"
 CONF_TAP_UART_ID = "tap_uart"
 CONF_COMMUNICATION_TIMEOUT = "communication_timeout"
 CONF_CLIMATE_TEMPERATURE_SOURCE = "climate_temperature_source"
@@ -643,6 +646,9 @@ helper_comfoair = {
     },
     "button": {
         "sync_fan_levels": _button_schema("mdi:sync"),
+        CONF_SYNC_PANEL_CLOCK: _button_schema("mdi:clock-check-outline").extend(
+            {cv.GenerateID(CONF_TIME_ID): cv.use_id(time.RealTimeClock)}
+        ),
         "filter_reset": _button_schema(ICON_AIR_FILTER),
         "error_reset": _button_schema("mdi:alert-circle-check"),
         "self_test": _button_schema("mdi:clipboard-check-outline").extend(HIDDEN),
@@ -849,6 +855,12 @@ def final_validate(config):
                 "without them the ESP does not hear the wall panel",
                 path=[key],
             )
+    if CONF_SYNC_PANEL_CLOCK in config and CONF_PROXY_UART_ID not in config:
+        raise cv.Invalid(
+            f"{CONF_SYNC_PANEL_CLOCK} needs {CONF_PROXY_UART_ID}: "
+            "only through it can the ESP send to the wall panel",
+            path=[CONF_SYNC_PANEL_CLOCK],
+        )
     if CONF_SETTINGS_RESET_PASSWORD in config and CONF_SETTINGS_RESET not in config:
         raise cv.Invalid(
             f"{CONF_SETTINGS_RESET_PASSWORD} needs {CONF_SETTINGS_RESET}, the button it protects",
@@ -951,4 +963,7 @@ async def to_code(config):
             cg.add(set_uart(await cg.get_variable(config[key])))
     if mode_select := config.get(CONF_RS232_MODE_SELECT):
         cg.add(var.set_rs232_modes([RS232_MODES[mode] for mode in mode_select[CONF_MODES]]))
+    if clock := config.get(CONF_SYNC_PANEL_CLOCK):
+        cg.add_define("USE_COMFOAIR_PANEL_CLOCK")
+        cg.add(var.set_panel_clock_time(await cg.get_variable(clock[CONF_TIME_ID])))
     await add_entities(var, config)

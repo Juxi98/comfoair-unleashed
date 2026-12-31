@@ -18,8 +18,12 @@
 #include "esphome/components/text/text.h"
 #endif
 #include "esphome/components/text_sensor/text_sensor.h"
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+#include "esphome/components/time/real_time_clock.h"
+#endif
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/time.h"
 #include "recorder.h"
 #include "registers.h"
 
@@ -143,6 +147,7 @@ enum ComfoAirAction : uint8_t
   ACTION_READ_ALL_DATA = 16,
   ACTION_FRAME_CATALOGUE = 17,
   ACTION_SYNC_FAN_LEVELS = 18,
+  ACTION_SYNC_PANEL_CLOCK = 19,
 };
 
 // Fan level limits per level (absent, low, medium, high), from the installer
@@ -564,6 +569,11 @@ public:
       this->service_keys_();
       this->flush_queued_commands_();
       this->service_rx_(this->uart_proxy_, this->proxy_rx_buffer_, &this->proxy_rx_idx_, true);
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+      if (this->clock_sync_wanted_)
+        this->sync_clock_at_(this->panel_clock_time_->now());
+#endif
+      this->service_panel_clock_();
     }
     else if (!this->in_control_gap_())
     {
@@ -690,6 +700,29 @@ public:
   void reset_settings() { this->run_action_(ACTION_RESET_SETTINGS); }
   // Ask the unit for everything it can report and log the answers. Only reads.
   void read_all_data() { this->run_action_(ACTION_READ_ALL_DATA); }
+
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+  void sync_panel_clock() { this->run_action_(ACTION_SYNC_PANEL_CLOCK); }
+#endif
+
+  // Set the clock of a CC-Ease, as the unit does with command 0x38. Only with proxy_uart. The command has
+  // no seconds and the panel keeps counting its own, so a time from the middle of a minute fits best.
+  bool write_panel_clock(const ESPTime &time)
+  {
+    if (!this->has_proxy_uart_ || !time.is_valid())
+    {
+      ESP_LOGW(TAG, "Panel clock not set: %s", this->has_proxy_uart_ ? "no valid time" : "no proxy_uart");
+      return false;
+    }
+    // ESPHome counts the weekdays from 1 = Sunday, the panel from 1 = Saturday.
+    this->clock_[0] = time.day_of_week % 7 + 1;
+    this->clock_[1] = time.hour;
+    this->clock_[2] = time.minute;
+    this->clock_attempts_ = 0;
+    this->clock_unacknowledged_ = false;
+    this->clock_pending_ = true;
+    return true;
+  }
   // The same at the start of a recording: changed_frame then gets each message once, changed or not.
   void start_recording()
   {
@@ -809,6 +842,13 @@ protected:
     case ACTION_RESET_FILTER:
       this->send_action_(action);
       break;
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+    case ACTION_SYNC_PANEL_CLOCK:
+      this->clock_sync_wanted_ = this->panel_clock_time_->now().is_valid();
+      if (!this->clock_sync_wanted_)
+        ESP_LOGW(TAG, "Panel clock not set: no valid time yet");
+      break;
+#endif
     case ACTION_SELF_TEST:
       ESP_LOGI(TAG, "Sending self-test");
       if (this->send_action_(action))
@@ -2034,6 +2074,12 @@ protected:
   bool parseRxMessage_(const uint8_t *message)
   {
     const uint8_t number = message[1], length = message[2], *data = message + 3;
+    // The unit sets the clock of a CC-Ease with its backlight. Keep the backlight as the unit wants it.
+    if (number == CMD_SET_PARAMETER && length >= 5)
+    {
+      this->backlight_[0] = data[3];
+      this->backlight_[1] = data[4];
+    }
     Reply reply{number, Accessories::reply_length(number), nullptr};
     for (const Reply &entry : REPLIES)
       if (progmem_read_byte(&entry.number) == number)
@@ -2873,7 +2919,8 @@ protected:
       return;
     if (from_display)
     {
-      this->forward_display_ack_();
+      if (!this->take_clock_ack_())
+        this->forward_display_ack_();
       return;
     }
     if (this->bus_owner_ != BusOwner::ESP)
@@ -2883,6 +2930,61 @@ protected:
     }
     if (this->expected_reply_ == 0)
       this->release_bus_();
+  }
+
+  // The button waits for the middle of a minute: then the panel is off by 30 seconds at most.
+  void sync_clock_at_(const ESPTime &now)
+  {
+    if (now.second < 30 || now.second >= 35)
+      return;
+    this->clock_sync_wanted_ = false;
+    this->write_panel_clock(now);
+  }
+
+  // The clock goes to the panel when neither side is in the middle of something, and
+  // again if the panel does not acknowledge it.
+  void service_panel_clock_()
+  {
+    if (!this->clock_pending_)
+      return;
+    if (this->clock_unacknowledged_)
+    {
+      if (millis() - this->clock_sent_at_ < BUS_TRANSACTION_TIMEOUT_MS)
+        return;
+      this->clock_unacknowledged_ = false;
+      if (this->clock_attempts_ >= CLOCK_ATTEMPTS)
+      {
+        ESP_LOGW(TAG, "The panel did not acknowledge the clock");
+        this->clock_pending_ = false;
+        return;
+      }
+    }
+    if (this->bus_owner_ != BusOwner::IDLE || this->caRxIdx_u8 != 0 || this->proxy_rx_idx_ != 0 ||
+        this->proxy_msg_pending_ || this->in_display_quiet_window_())
+      return;
+    uint8_t message[MAX_MESSAGE_SIZE]{0x00,
+                                      CMD_SET_PARAMETER,
+                                      5,
+                                      this->clock_[0],
+                                      this->clock_[1],
+                                      this->clock_[2],
+                                      this->backlight_[0],
+                                      this->backlight_[1]};
+    this->txMessageTo_(this->uart_proxy_, message);
+    this->clock_attempts_++;
+    this->clock_sent_at_ = millis();
+    this->clock_unacknowledged_ = true;
+  }
+
+  // The acknowledge of the clock is for the ESP: the unit did not send it and must not get it.
+  bool take_clock_ack_()
+  {
+    if (!this->clock_unacknowledged_)
+      return false;
+    ESP_LOGD(TAG, "The panel acknowledged the clock");
+    this->clock_unacknowledged_ = false;
+    this->clock_pending_ = false;
+    return true;
   }
 
   void flush_pending_proxy_command_()
@@ -2924,6 +3026,8 @@ protected:
       case RX_STATUS_RECEIVED_ACK:
         if (from_display)
         {
+          if (this->take_clock_ack_())
+            break;
           this->proxy_pending_is_ack_ = true;
           this->proxy_msg_pending_ = true;
           this->flush_pending_proxy_command_();
@@ -3003,6 +3107,17 @@ protected:
   // checkRx_ took an acknowledge out of a frame with the last byte.
   bool nested_ack_{false};
   bool has_proxy_uart_{false};
+  static const uint8_t CLOCK_ATTEMPTS = 3;
+  uint8_t clock_[3]{};
+  uint8_t backlight_[2]{30, 100}; // seconds and percent
+  bool clock_pending_{false};
+  bool clock_unacknowledged_{false};
+  uint8_t clock_attempts_{0};
+  uint32_t clock_sent_at_{0};
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+  time::RealTimeClock *panel_clock_time_{nullptr};
+#endif
+  bool clock_sync_wanted_{false};
   BusOwner bus_owner_{BusOwner::IDLE};
   uint8_t expected_reply_{0};
   uint32_t bus_busy_since_{0};
@@ -3306,6 +3421,10 @@ public:
   void set_filter_reset(ComfoAirActionButton *button) { button->attach(this, ACTION_RESET_FILTER); }
   void set_error_reset(ComfoAirActionButton *button) { button->attach(this, ACTION_RESET_ERRORS); }
   void set_sync_fan_levels(ComfoAirActionButton *button) { button->attach(this, ACTION_SYNC_FAN_LEVELS); }
+#ifdef USE_COMFOAIR_PANEL_CLOCK
+  void set_sync_panel_clock(ComfoAirActionButton *button) { button->attach(this, ACTION_SYNC_PANEL_CLOCK); }
+  void set_panel_clock_time(time::RealTimeClock *time) { this->panel_clock_time_ = time; }
+#endif
   void set_read_all_data(ComfoAirActionButton *button) { button->attach(this, ACTION_READ_ALL_DATA); }
   void set_frame_catalogue(ComfoAirActionButton *button) { button->attach(this, ACTION_FRAME_CATALOGUE); }
 

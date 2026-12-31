@@ -77,6 +77,9 @@ public:
   using ComfoAirComponent::caRxIdx_u8;
   using ComfoAirComponent::check_communication_;
   using ComfoAirComponent::checkRx_;
+  using ComfoAirComponent::clock_pending_;
+  using ComfoAirComponent::clock_sent_at_;
+  using ComfoAirComponent::clock_sync_wanted_;
   using ComfoAirComponent::connector_board_version_;
   using ComfoAirComponent::connector_board_version_received_;
   using ComfoAirComponent::control_gap_ms_;
@@ -129,6 +132,7 @@ public:
   using ComfoAirComponent::started_at_;
   using ComfoAirComponent::status_payload_valid_;
   using ComfoAirComponent::status_written_at_;
+  using ComfoAirComponent::sync_clock_at_;
   using ComfoAirComponent::update_counter_;
   using ComfoAirComponent::update_deferred_;
   using ComfoAirComponent::write_command_;
@@ -443,6 +447,110 @@ inline void run_proxy_poll_tests()
   receive(unit, {fans.begin() + 5, fans.end()});
   receive(display, {7, 0xF3});
   CHECK(unit.output == ack_and_poll && component.update_counter_ == 4);
+}
+
+// The clock of a CC-Ease behind the proxy.
+inline void run_panel_clock_tests()
+{
+  using namespace esphome;
+  TestUART unit, display;
+  TestComfoAir component;
+  component.set_uart_parent(&unit);
+  component.set_proxy_uart_component(&display);
+  auto receive = [&](TestUART &from, const std::vector<uint8_t> &bytes)
+  {
+    from.input.assign(bytes.begin(), bytes.end());
+    component.loop();
+  };
+  auto at = [](uint8_t day_of_week, uint8_t hour, uint8_t minute, uint8_t second)
+  {
+    ESPTime time{};
+    time.year = 2026;
+    time.month = 12;
+    time.day_of_month = 28;
+    time.day_of_year = 362;
+    time.day_of_week = day_of_week; // 1 = Sunday
+    time.hour = hour;
+    time.minute = minute;
+    time.second = second;
+    return time;
+  };
+  auto clock = [](uint8_t day, uint8_t hour, uint8_t minute, uint8_t seconds = 30, uint8_t percent = 100)
+  { return expected_frame(0x38, {day, hour, minute, seconds, percent}); };
+  auto sent = [&]()
+  {
+    component.loop();
+    return std::exchange(display.output, {});
+  };
+
+  // Monday is day 3 of the panel. The acknowledge stays here.
+  CHECK(component.write_panel_clock(at(2, 17, 5, 30)));
+  CHECK(sent() == clock(3, 17, 5));
+  receive(display, {7, 0xF3});
+  component.clock_sent_at_ -= 5000;
+  CHECK(sent().empty() && unit.output.empty() && !component.clock_pending_);
+
+  // Saturday and Sunday are days 1 and 2.
+  CHECK(component.write_panel_clock(at(7, 0, 0, 0)));
+  CHECK(sent() == clock(1, 0, 0));
+  receive(display, {7, 0xF3});
+  CHECK(component.write_panel_clock(at(1, 23, 59, 0)));
+  CHECK(sent() == clock(2, 23, 59));
+  receive(display, {7, 0xF3});
+  CHECK(unit.output.empty());
+
+  // Without an acknowledge it goes out three times.
+  CHECK(component.write_panel_clock(at(2, 17, 5, 30)));
+  for (int i = 0; i < 3; i++)
+  {
+    CHECK(sent() == clock(3, 17, 5));
+    component.clock_sent_at_ -= 5000;
+  }
+  CHECK(sent().empty() && !component.clock_pending_);
+
+  // Not while the panel waits for the unit, and with the backlight the unit last sent.
+  receive(unit, expected_frame(0x38, {1, 0, 0, 10, 50}));
+  receive(display, {7, 0xF3});
+  component.last_display_frame_ = 0;
+  display.output.clear();
+  receive(display, expected_frame(CMD_GET_TEMPERATURES, {}));
+  CHECK(component.write_panel_clock(at(2, 17, 6, 30)));
+  CHECK(sent().empty());
+  receive(unit, expected_frame(RES_GET_TEMPERATURES, {84, 84, 92, 74, 88, 15, 0, 0, 0}));
+  display.output.clear(); // The reply of the unit, passed on.
+  receive(display, {7, 0xF3});
+  unit.output.clear();
+  CHECK(sent() == clock(3, 17, 6, 10, 50));
+  receive(display, {7, 0xF3});
+  CHECK(unit.output.empty());
+
+  // Also an acknowledge from inside a frame of the panel is the one for the clock.
+  component.last_display_frame_ = 0;
+  CHECK(component.write_panel_clock(at(2, 17, 6, 30)));
+  CHECK(sent() == clock(3, 17, 6, 10, 50));
+  auto request = expected_frame(CMD_GET_TEMPERATURES, {});
+  const auto plain = request;
+  request.insert(request.begin() + 4, {7, 0xF3});
+  receive(display, request);
+  CHECK(unit.output == plain && !component.clock_pending_);
+  receive(unit, expected_frame(RES_GET_TEMPERATURES, {84, 84, 92, 74, 88, 15, 0, 0, 0}));
+  receive(display, {7, 0xF3});
+  display.output.clear();
+  unit.output.clear();
+
+  // The button sends in the middle of a minute.
+  component.clock_sync_wanted_ = true;
+  component.sync_clock_at_(at(2, 17, 7, 29));
+  component.sync_clock_at_(at(2, 17, 7, 35));
+  CHECK(component.clock_sync_wanted_ && sent().empty());
+  component.sync_clock_at_(at(2, 17, 8, 31));
+  CHECK(!component.clock_sync_wanted_ && sent() == clock(3, 17, 8, 10, 50));
+
+  // Not without a valid time, and not without a proxy.
+  CHECK(!component.write_panel_clock(ESPTime{}));
+  TestComfoAir alone;
+  alone.set_uart_parent(&unit);
+  CHECK(!alone.write_panel_clock(at(2, 17, 5, 30)));
 }
 
 // Synthetic fixtures based on doc/protocol.md; these are not captured unit traffic.
@@ -2139,6 +2247,7 @@ inline void run_protocol_tests()
   run_decoder_tests();
   run_proxy_tests();
   run_proxy_poll_tests();
+  run_panel_clock_tests();
   run_control_tests();
   run_extension_tests();
   run_key_tests();
