@@ -147,7 +147,7 @@ memory, so use an ESP32 for installer and developer.
 
 ## Choose your values
 
-There are 245 options, see [the list](doc/entities.md). You can add single ones to a level, or change what it brings.
+There are 246 options, see [the list](doc/entities.md). You can add single ones to a level, or change what it brings.
 Write `comfoair:` once at the end of your YAML, and below it for example:
 
 ```yaml
@@ -247,7 +247,7 @@ Assistant can take over the weekly program with a schedule.
 | **Works on the tested unit** | temperatures, fans, level, fan speeds, boost, single fans, Off, comfort temperature, filter interval, frost protection level, unit size, bypass installed, faults, operating hours, versions, self-test, INIT, panel lock, recorder |
 | **Included, not tried yet** | reset of the filter hours, of the faults and of all settings; weeks until the filter warning; some values of the display; most keys of a CC-Ease; `key_status`, `proxy_uart`, `tap_uart` |
 | **Does not work there** | changing the left or right type, the RS232 mode "PC only": the unit ignores both |
-| **Included, cannot be tested there** | 134 of the 245 options, for parts the tested unit does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, radio, kitchen hood, bathroom switch, cooling unit or CC-Ease |
+| **Included, cannot be tested there** | 134 of the 246 options, for parts the tested unit does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, radio, kitchen hood, bathroom switch, cooling unit or CC-Ease |
 
 Details are in the [release notes](RELEASE_NOTES.md#tested).
 

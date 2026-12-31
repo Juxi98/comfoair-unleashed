@@ -13,8 +13,8 @@ The line `comfoair:` may be in your file only once, and each option only once. O
 shows an error. If the level has the option already, what you write wins. Only `filters:` are added to those of the
 level; `filters: !remove` takes them away. Then press **Install** again.
 
-There are 245 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
-152 are new. There are also [nine options](#options-without-a-value-of-their-own) that change how the rest works.
+There are 246 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
+153 are new. There are also [nine options](#options-without-a-value-of-their-own) that change how the rest works.
 
 The climate entity is always there. With it you choose the fan level and the comfort temperature. What you
 can adjust on it: [controls](controls.md).
@@ -369,3 +369,4 @@ How to use it: [recorder](recording.md).
 | `frame_catalogue` | button: list every message seen | **new** | **yes** |
 | `changed_frame` | the last message that was new or changed | **new** | **yes** |
 | `panel_display` | what a CC-Ease panel would show | **new** | **yes** |
+| `panel_display_raw` | the 10 bytes of the [display](protocol.md#display-3c) as HEX text, for example to draw the panel | **new** | **yes**, on a ComfoAir 200 |

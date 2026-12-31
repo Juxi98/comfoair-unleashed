@@ -18,6 +18,9 @@ comfoair:
     name: Frame catalogue
   panel_display: # what a CC-Ease would show
     name: Panel display
+  panel_display_raw: # the same as bytes, to draw the panel
+    name: Panel display raw
+    disabled_by_default: true
   changed_frame: # enable it only for a recording, it fills the history
     name: Changed frame
     disabled_by_default: true

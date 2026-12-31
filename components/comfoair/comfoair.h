@@ -1302,9 +1302,10 @@ protected:
 
   bool display_used_() const
   {
-    return this->keys_used_() || any_({this->boost_ventilation_active, this->init_mode_active, this->auto_mode_active,
-                                       this->sensor_demand_active, this->time_delay_active, this->internal_filter_full,
-                                       this->external_filter_full, this->frost_symbol_active, this->running_level});
+    return this->keys_used_() ||
+           any_({this->boost_ventilation_active, this->init_mode_active, this->auto_mode_active,
+                 this->sensor_demand_active, this->time_delay_active, this->internal_filter_full,
+                 this->external_filter_full, this->frost_symbol_active, this->running_level, this->panel_display_raw});
   }
 
   // After a restart, hear first whether a panel polls.
@@ -1577,10 +1578,24 @@ protected:
     goal.restart(); // Sending can take several ms.
   }
 
+  // The 10 bytes of the display as HEX text, for example to draw the panel. Only changes are
+  // published: the display comes several times a second.
+  void publish_raw_display_(const uint8_t *data)
+  {
+    if (this->panel_display_raw == nullptr)
+      return;
+    char hex[CMD_SET_DISPLAY_LENGTH * 2 + 1];
+    for (uint8_t i = 0; i < CMD_SET_DISPLAY_LENGTH; i++)
+      snprintf(hex + i * 2, 3, "%02X", data[i]);
+    if (!this->panel_display_raw->has_state() || this->panel_display_raw->state != hex)
+      this->panel_display_raw->publish_state(hex);
+  }
+
   // The display of a CC-Ease (0x3C, at least 10 bytes). The upper bits of the
   // digits are symbols.
   void read_display_(const uint8_t *data)
   {
+    this->publish_raw_display_(data);
     const uint32_t now = millis();
     this->display_seen_ = true;
     this->display_at_ = now;
@@ -3146,6 +3161,7 @@ public:
   COMFOAIR_ENTITY(text_sensor::TextSensor, type)
   COMFOAIR_ENTITY(text_sensor::TextSensor, size)
   COMFOAIR_ENTITY(text_sensor::TextSensor, filter_status)
+  COMFOAIR_ENTITY(text_sensor::TextSensor, panel_display_raw)
   COMFOAIR_ENTITY(text_sensor::TextSensor, error_status)
   COMFOAIR_ENTITY(binary_sensor::BinarySensor, filter_status_full)
   COMFOAIR_ENTITY(text_sensor::TextSensor, frost_protection_level)

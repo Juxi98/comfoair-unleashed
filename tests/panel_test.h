@@ -502,8 +502,28 @@ inline void run_filter_and_version_tests()
   CHECK(asked(true, false) == 3 && asked(true, true) == 0 && asked(false, false) == 0);
 }
 
+inline void run_raw_display_tests()
+{
+  using namespace esphome;
+  KeyRig rig(false);
+  text_sensor::TextSensor raw;
+  int published = 0;
+  raw.add_on_state_callback([&](const std::string &) { published++; });
+  rig.component.set_panel_display_raw(&raw);
+  // It alone is enough to ask for the display, without releasing keys first.
+  rig.elapse(11000);
+  CHECK(rig.sent() == KeyRig::release());
+  rig.show(0x06);
+  CHECK(raw.state == "8110BF3F3F06000000E0" && published == 1);
+  rig.show(0x06); // Nothing new.
+  CHECK(published == 1);
+  rig.show(0x5B);
+  CHECK(raw.state == "8110BF3F3F5B000000E0" && published == 2);
+}
+
 inline void run_panel_tests()
 {
+  run_raw_display_tests();
   run_filter_and_version_tests();
   run_key_button_tests();
   run_init_tests();
