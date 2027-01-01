@@ -14,7 +14,7 @@ How they work is in [controls](https://github.com/Juxi98/comfoair-unleashed/blob
 
 ## Better
 
-- If you have a CC-Ease or ComfoSense on the same line or behind `proxy_uart`, the ESP no longer asks for values the panel has just asked for. That leaves more room on the line.
+- If you have a CC-Ease or ComfoSense on the same line or behind `proxy_uart`, the ESP no longer asks for values the panel has just asked for. That leaves more room on the line. Idea by [ChristianGue](https://github.com/ChristianGue).
 - `glitch_filter: true` lets an ESP32-S3 ignore short pulses on the line, which damage messages. Off unless you set it. By [thk29](https://github.com/thk29).
 - Switching `boost_ventilation` off now also ends a timer of a remote control.
 

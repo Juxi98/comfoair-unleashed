@@ -23,6 +23,7 @@ January 2027. Commands of a Zehnder remote control, without a remote control and
 
 - Next to a wall panel, on the same line or behind `proxy_uart`, the ESP no longer asks for a value that the panel has
   asked for since the last round. It reads the reply to the panel instead. Checks after a change are asked for as before.
+  The idea comes from ChristianGue in [issue 113](https://github.com/wichers/esphome-comfoair/issues/113) of the original.
 - The protocol description has what the ComfoAir 160 does with radio telegrams.
 
 ### Fixed
