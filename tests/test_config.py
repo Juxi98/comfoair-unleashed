@@ -367,6 +367,7 @@ class ConfigTests(unittest.TestCase):
             "rf_high_time_long": (1, 120, 1, "min"),
             "extractor_hood_switch_off_delay": (0, 180, 1, "min"),
             "comfort_temperature_number": (12, 28, 0.5, "°C"),
+            "rf_fan_speed": (0, 100, 1, "%"),
             "ewt_low_temperature": (0, 15, 1, "°C"),
             "ewt_high_temperature": (10, 25, 1, "°C"),
             "ewt_speed_up": (0, 99, 1, "%"),

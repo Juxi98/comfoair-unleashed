@@ -119,6 +119,7 @@ static constexpr uint8_t CMD_SET_FROST_PROTECTION_LENGTH = 2;
 static constexpr uint8_t CMD_SET_EWT_POSTHEATING_LENGTH = 5;
 static constexpr uint8_t CMD_CCEASE_BUTTON_STATUS_LENGTH = 7;
 static constexpr uint8_t CMD_SET_DISPLAY_LENGTH = 10;
+static constexpr uint8_t CMD_GET_RF_COMMAND_LENGTH = 16;
 
 } // namespace comfoair
 } // namespace esphome

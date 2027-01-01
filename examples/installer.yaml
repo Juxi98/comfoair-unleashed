@@ -207,7 +207,7 @@ comfoair:
   analog_input_4_direction:
     name: Analog input 4 direction
   rf_input_enabled: # P850
-    name: Radio input in use
+    name: Use the radio input value
   rf_input_mode: # P851
     name: Radio input mode
   rf_input_setpoint: # P852
@@ -218,6 +218,12 @@ comfoair:
     name: Radio input maximum
   rf_input_direction: # P855
     name: Radio input direction
+  rf_input:
+    name: Radio input value
+  # Experimental: one fan speed for all levels, 15 to 100 %, or 0 to go back to the level. It counts
+  # while the radio input is in use (P850) and while it is higher than the level.
+  rf_fan_speed:
+    name: Fan speed by radio command
 
   # DANGER: puts everything in the unit back to factory values (P75). There is no way back.
   # The button only works within a minute after the password was entered in the text field.

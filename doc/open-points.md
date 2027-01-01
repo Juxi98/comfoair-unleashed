@@ -63,8 +63,10 @@ Inside the menu P75, holding the clock key for 5 seconds resets all settings.
 4. **Is there a radio in the panel?** The manuals say that a ComfoSense has one
    and that P893 (1 on, 0 off) switches it. `E6` reports none on the tested unit, but
    may only mean a module on the unit's own board.
-   If there is one, try the harmless query first: `39` with command `0D`.
-   Setting a level with minutes by `39` is only a guess so far.
+   There is one in the ComfoSense 67: a self-built radio sender was linked to it like a remote control, and its
+   commands reached the unit. What is
+   sent over the cable as `39` [works as well](controls.md#radio-commands). Open: does it work on other units, and on one
+   that never had a remote control?
 5. **What do the bytes without description mean?** The frame log "Changes" shows
    when one of them changes: `CE` 13 and 14, `98` 7, `E0` 3 and 5.
 6. **Does `E2` report frost protection while the unit slows the supply fan down?**

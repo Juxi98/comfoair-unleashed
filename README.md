@@ -100,7 +100,7 @@ substitutions:
 packages:
   level:
     url: https://github.com/Juxi98/comfoair-unleashed
-    ref: v1.1.0
+    ref: v1.2.0
     files: [examples/easy.yaml]
 ```
 
@@ -147,7 +147,7 @@ memory, so use an ESP32 for installer and developer.
 
 ## Choose your values
 
-There are 247 options, see [the list](doc/entities.md). You can add single ones to a level, or change what it brings.
+There are 254 options, see [the list](doc/entities.md). You can add single ones to a level, or change what it brings.
 Write `comfoair:` once at the end of your YAML, and below it for example:
 
 ```yaml
@@ -200,7 +200,7 @@ the unit once for everything it is known to report, and changes nothing. The res
 
 ## Update, or switch from the original
 
-The log of the ESP names the version that runs on it, for example `Component version: 1.1.0 (ComfoAir Unleashed)`.
+The log of the ESP names the version that runs on it, for example `Component version: 1.2.0 (ComfoAir Unleashed)`.
 The option `component_version` shows it in Home Assistant. On `main`, changes made since the last version show the
 same number.
 
@@ -225,10 +225,12 @@ What changed is in the [changelog](CHANGELOG.md).
 | Fault history, software versions, self-test, reset of all settings | versions, only in the log | yes |
 | Heat recovery efficiency in % | | yes |
 | Boost ventilation, like the party timer of the wall panel | | yes |
+| One fan speed in % for both fans, and the two timers of a remote control, without a radio | | experimental |
 | Run only the supply fan or only the exhaust fan | | yes |
 | Switch both fans off with the climate entity | | yes |
 | Start the commissioning (INIT), lock the wall panel | | yes |
 | Accessories such as analog inputs and post-heating. **Not tested** | some values | values and settings |
+| Do not ask the unit again for what a wall panel has just asked for | | yes |
 | Send in the pauses of a ComfoSense, check a new level and new fan speeds, and send them again if they got lost | only reads them back | yes |
 | Wall panel connected through the ESP (`proxy_uart`) | yes | yes, tested with a CC-Ease |
 | Set the clock of a CC-Ease that is connected through the ESP | | yes |
@@ -247,9 +249,9 @@ Assistant can take over the weekly program with a schedule.
 | --- | --- |
 | **Works on the ComfoAir 160** | temperatures, fans, level, fan speeds, boost, single fans, Off, comfort temperature, filter interval, frost protection level, unit size, bypass installed, faults, operating hours, versions, self-test, INIT, panel lock, recorder |
 | **Works on a ComfoAir 200 with a CC-Ease** | temperatures and the other values, boost, level with the keys of the panel, `proxy_uart`, `panel_display_raw`, `sync_panel_clock` |
-| **Included, not tried yet** | reset of the filter hours, of the faults and of all settings; weeks until the filter warning; some values of the display; most keys of a CC-Ease; `key_status`, `tap_uart` |
+| **Included, not tried yet** | reset of the filter hours, of the faults and of all settings; weeks until the filter warning; some values of the display; most keys of a CC-Ease; `key_status`, `tap_uart`; the options for [radio commands](doc/controls.md#radio-commands), whose commands were tested on their own |
 | **Does not work there** | changing the left or right type, the RS232 mode "PC only": the unit ignores both |
-| **Included, cannot be tested there** | 134 of the 247 options, for parts the ComfoAir 160 does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, radio, kitchen hood, bathroom switch, cooling unit or CC-Ease |
+| **Included, cannot be tested there** | 126 of the 254 options, for parts the ComfoAir 160 does not have, such as a preheater, post-heater, ground heat exchanger, enthalpy exchanger, analog inputs, kitchen hood, bathroom switch, cooling unit or CC-Ease |
 
 Details are in the [release notes](RELEASE_NOTES.md#tested).
 
@@ -265,7 +267,7 @@ for ESP32-S3 and ESP32 with ESP-IDF, ESP32 with Arduino, and ESP8266. The tested
 | --- | --- |
 | [Questions and answers](doc/questions.md) | no values, own YAML, temperatures, dashboard cards, without Home Assistant, switching from the original |
 | [All values and settings](doc/entities.md) | every option with a short explanation, and whether it was tested |
-| [Controls](doc/controls.md) | climate entity, boost ventilation, single fans, keys, panel lock, installer settings, communication status |
+| [Controls](doc/controls.md) | climate entity, boost ventilation, single fans, radio commands, keys, panel lock, installer settings, communication status |
 | [ComfoSense panel in Home Assistant](doc/comfosense.md) | the menus and parameters of the panel, fault codes, maintenance, unit size, heat recovery |
 | [Accessories](doc/accessories.md) | analog inputs, radio input, ground heat exchanger, post-heating, kitchen hood, enthalpy exchanger. Not tested on a unit that has them |
 | [Recording](doc/recording.md) | the recorder in detail |

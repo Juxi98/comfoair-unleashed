@@ -4,11 +4,31 @@ ComfoAir Unleashed is based on [wichers/esphome-comfoair](https://github.com/wic
 on its own, starting at 1.0.0. What changed in the original up to its version 1.1.0 is in
 [its own changelog](https://github.com/wichers/esphome-comfoair/blob/v1.1.0/CHANGELOG.md).
 
-## [Unreleased]
+## [Unleashed 1.2.0]
+
+January 2027. Commands of a Zehnder remote control, without a remote control and without a radio.
 
 ### Added
 
-- `glitch_filter` for the ESP32-S3: the UARTs ignore pulses shorter than 8 µs. Off unless set.
+- **Experimental:** [radio commands](doc/controls.md#radio-commands), sent over the cable the way a wall panel passes
+  them on. `rf_fan_speed` runs both fans at one speed in %, `rf_timer_short` and `rf_timer_long` start the two times of a remote
+  control (P25, P26), and `rf_timer_stop` ends them. For lambdas: `set_rf_fan_speed()`, `start_rf_timer()` and
+  `stop_rf_timer()`. The idea comes from [eelcohn/ZehnderComfoair](https://github.com/eelcohn/ZehnderComfoair).
+- `rf_input`, `rf_input_supply_demand` and `rf_input_exhaust_demand`: the radio value stored in the unit and the speeds it
+  asks for. They are in three bytes of the reply `98` that no description names. The recorder shows them as well.
+- `glitch_filter` for the ESP32-S3: the UARTs [ignore pulses shorter than 8 µs](doc/recording.md#short-pulses-on-the-line). Off unless
+  set. By thk29, who had 172 damaged messages in two hours without it and 13 with it.
+
+### Changed
+
+- Next to a wall panel, on the same line or behind `proxy_uart`, the ESP no longer asks for a value that the panel has
+  asked for since the last round. It reads the reply to the panel instead. Checks after a change are asked for as before.
+- The protocol description has what the ComfoAir 160 does with radio telegrams.
+
+### Fixed
+
+- Switching `boost_ventilation` off now also ends a time that a remote control has started. Before, the ESP pressed the
+  fan key, which does not end it.
 
 ## [Unleashed 1.1.0]
 

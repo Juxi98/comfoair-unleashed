@@ -49,21 +49,28 @@ struct KeyRig
     component.level_written_at_ -= ms;
     component.level_polled_at_ -= ms;
     component.level_at_ -= ms;
+    component.status_at_ -= ms;
+    component.rf_answered_at_ -= ms;
     if (component.panel_reply_at_ != 0)
       component.panel_reply_at_ -= ms;
   }
 
   // What the component has sent since the last call, after a few more rounds of
-  // its loop. Requests of the level are only counted.
+  // its loop. Requests of the level and the status are only counted.
   int level_polls{0};
+  int status_polls{0};
   std::vector<uint8_t> sent()
   {
     for (int i = 0; i < 8; i++)
       component.loop();
     auto out = std::exchange(uart.output, {});
-    const auto poll = expected_frame(CMD_GET_VENTILATION_LEVEL, {});
-    for (auto it = out.begin(); (it = std::search(it, out.end(), poll.begin(), poll.end())) != out.end(); level_polls++)
-      it = out.erase(it, it + poll.size());
+    for (const auto &[command, polls] : {std::pair<uint8_t, int *>{CMD_GET_VENTILATION_LEVEL, &level_polls},
+                                         std::pair<uint8_t, int *>{CMD_GET_STATUS, &status_polls}})
+    {
+      const auto poll = expected_frame(command, {});
+      for (auto it = out.begin(); (it = std::search(it, out.end(), poll.begin(), poll.end())) != out.end(); (*polls)++)
+        it = out.erase(it, it + poll.size());
+    }
     return out;
   }
 
@@ -115,10 +122,15 @@ struct KeyRig
     boost.turn_on();
     asked();
   }
-  void boost_off()
+  // The status tells whether a radio timer runs: P15 short, P16 long.
+  void status(uint8_t timers = 0) { decode(RES_GET_STATUS, {0, 1, 2, 2, 0, 0, timers, 0, 0, 0, 0}); }
+  void boost_off(uint8_t timers = 0)
   {
+    status_polls = 0;
     boost.turn_off();
     asked();
+    CHECK(status_polls == 1);
+    status(timers);
   }
 
   static std::vector<uint8_t> join(std::vector<uint8_t> a, const std::vector<uint8_t> &b)
@@ -897,6 +909,7 @@ inline void run_key_tests()
     rig.boost.turn_off();
     rig.balance.make_call().set_index(2).perform();
     rig.asked();
+    rig.status();
     rig.show_boost();
     rig.level(2);
     CHECK(rig.sent() == expected_frame(CMD_SET_LEVEL, {2}));

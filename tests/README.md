@@ -25,6 +25,7 @@ after the checks run; it does not need or contact a ventilation unit.
 | `protocol_test.h` | frames on the wire, decoders, a wall panel through the proxy, control commands and their queue, settings and their limits |
 | `key_test.h` | key presses and what is read from the display |
 | `panel_test.h` | key buttons, INIT, RS232 modes, symbols of the display, values heard from a panel or a radio part |
+| `radio_test.h` | radio commands sent over the cable, the end of their times, and requests left out because a panel has just asked |
 | `recorder_test.h` | frame parser, also with damaged and random data, message texts, log modes, catalogue, tap, full readout |
 | `accessories_test.h` | analog inputs and the other accessories |
 | `values_test.h` | each value of the replies on its own, the numbers of the messages |

@@ -124,8 +124,12 @@ inline void run_accessory_sensor_tests()
   CHECK(value(acc::AccessorySensor::ENTHALPY_TIMER) == 240);
   // 20 bytes, as a ComfoAir 160 sends them, are read as well. What a short reply lacks is unknown.
   auto longer = sensor_data;
-  longer.insert(longer.end(), 3, 0);
+  CHECK(std::isnan(value(acc::AccessorySensor::RF_INPUT)));
+  longer.insert(longer.end(), {30, 31, 32});
   rig.decode(RES_GET_SENSOR_DATA, longer);
+  CHECK(value(acc::AccessorySensor::RF_INPUT) == 30);
+  CHECK(value(acc::AccessorySensor::RF_INPUT_SUPPLY_DEMAND) == 31);
+  CHECK(value(acc::AccessorySensor::RF_INPUT_EXHAUST_DEMAND) == 32);
   CHECK(value(acc::AccessorySensor::ANALOG_INPUT_4_EXHAUST_DEMAND) == 116);
   rig.decode(RES_GET_SENSOR_DATA, {82, 101, 102});
   CHECK(value(acc::AccessorySensor::ANALOG_INPUT_1) == 102);

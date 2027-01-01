@@ -25,6 +25,7 @@
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
 #include "esphome/core/time.h"
+#include "radio.h"
 #include "recorder.h"
 #include "registers.h"
 
@@ -58,7 +59,7 @@ static const uint8_t MAX_MESSAGE_SIZE = 70U;
 static const uint8_t MAX_PROTOCOL_DATA_SIZE = (MAX_MESSAGE_SIZE - 9U) / 2U;
 
 static const char *TAG = "comfoair";
-static constexpr char COMFOAIR_COMPONENT_VERSION[] = "1.1.0";
+static constexpr char COMFOAIR_COMPONENT_VERSION[] = "1.2.0";
 
 // Settings behind ComfoAirSettingNumber. 0..7 are the bytes of the time delay
 // reply (0xCA) and write (0xCB), in that order.
@@ -74,7 +75,8 @@ enum ComfoAirNumberSetting : uint8_t
   SETTING_EXTRACTOR_HOOD_SWITCH_OFF_DELAY = 7, // P20
   SETTING_TIME_DELAY_COUNT = 8,
   SETTING_COMFORT_TEMPERATURE = 8, // P41
-  SETTING_COUNT = 9,
+  SETTING_RF_FAN_SPEED = 9,        // sent as a radio telegram (0x39), read from 0x98
+  SETTING_COUNT = 10,
   SETTING_FAN_LEVEL = 16, // and up: four levels of the exhaust fan, then of the supply fan
   SETTING_ACCESSORY = 32, // and up: AccessoryNumber
 };
@@ -149,6 +151,9 @@ enum ComfoAirAction : uint8_t
   ACTION_FRAME_CATALOGUE = 17,
   ACTION_SYNC_FAN_LEVELS = 18,
   ACTION_SYNC_PANEL_CLOCK = 19,
+  ACTION_RF_TIMER_SHORT = 20,
+  ACTION_RF_TIMER_LONG = 21,
+  ACTION_RF_TIMER_STOP = 22,
 };
 
 // Fan level limits per level (absent, low, medium, high), from the installer
@@ -444,11 +449,18 @@ public:
       this->update_deferred_ = true;
       return;
     }
-    // A running readout goes on in the next pause, not at the next poll.
-    this->update_deferred_ = this->recorder_.reading();
+    // A running readout goes on in the next pause, not at the next poll. So do the requests
+    // after a radio command, which ask for the sensor data last.
+    this->update_deferred_ = this->recorder_.reading() || this->refresh_sensor_data_;
 
     // Confirm writes using device responses, including rejected or expired writes.
     if (this->confirm_(this->refresh_status_, CMD_GET_STATUS))
+    {
+      // Who waits for the status of a boost waits for the level, too.
+      this->update_deferred_ |= this->boost_goal_.active;
+      return;
+    }
+    if (this->confirm_(this->refresh_rf_, CMD_GET_RF_STATUS))
       return;
     if (this->refresh_level_)
     {
@@ -491,6 +503,11 @@ public:
         this->confirm_(this->refresh_time_delay_, CMD_GET_TIME_DELAY) ||
         this->confirm_(this->refresh_frost_, CMD_GET_PREHEATING_STATUS))
       return;
+    if (this->confirm_(this->refresh_sensor_data_, CMD_GET_SENSOR_DATA))
+    {
+      this->update_deferred_ = this->refresh_sensor_data_ || this->recorder_.reading();
+      return;
+    }
     if (const uint8_t request = this->accessories_.confirmation())
     {
       if (write_command_(request, nullptr, 0))
@@ -532,7 +549,8 @@ public:
       request = requests[update_counter_ - FIRST_VERSION_SLOT];
     // A slot without configured entities sends nothing and must still advance.
     // Only a send that fails in this update keeps the slot for the next update.
-    if (request != 0 && (update_counter_ < 0 || this->needed_(request)) && !write_command_(request, nullptr, 0))
+    if (request != 0 && (update_counter_ < 0 || (this->needed_(request) && !this->take_heard_(request))) &&
+        !write_command_(request, nullptr, 0))
       return;
 
     update_counter_++;
@@ -575,6 +593,7 @@ public:
       }
       this->flush_pending_proxy_command_();
       this->service_keys_();
+      this->service_radio_();
       this->flush_queued_commands_();
       this->service_rx_(this->uart_proxy_, this->proxy_rx_buffer_, &this->proxy_rx_idx_, true);
 #ifdef USE_COMFOAIR_PANEL_CLOCK
@@ -586,6 +605,7 @@ public:
     else if (!this->in_control_gap_())
     {
       this->service_keys_();
+      this->service_radio_();
       this->flush_queued_commands_();
     }
     if (!this->has_proxy_uart_ && this->expected_reply_ != 0 &&
@@ -679,6 +699,30 @@ public:
   }
   // Report that no key is pressed. The unit answers with its display.
   void release_keys() { this->key_releases_ = KEY_RELEASES; }
+  // The commands of a radio remote control (see radio.h). One fan speed for all levels in %:
+  // 15 to 100, or 0 to go back to the level. It counts only while the radio input is in use (P850), and
+  // while it is higher than the level. Returns false for another value.
+  bool set_rf_fan_speed(float percent)
+  {
+    if (percent != 0 && !(percent >= RadioCommands::FAN_SPEED_MIN && percent <= RadioCommands::FAN_SPEED_MAX &&
+                          std::floor(percent) == percent))
+    {
+      ESP_LOGW(TAG, "Radio fan speed %.1f %% rejected, it takes 0 and whole numbers from %u to %u", percent,
+               RadioCommands::FAN_SPEED_MIN, RadioCommands::FAN_SPEED_MAX);
+      return false;
+    }
+    if (percent != 0 && this->accessories_.rf_input_off())
+      ESP_LOGW(TAG, "The radio input is not in use (P850), so the radio fan speed has no effect yet");
+    this->radio_.set_fan_speed(static_cast<uint8_t>(percent));
+    return true;
+  }
+  // Both fans at High for the time in P25 (short) or P26 (long).
+  void start_rf_timer(bool long_time)
+  {
+    this->radio_.set_timer(long_time ? RadioCommands::TIMER_LONG : RadioCommands::TIMER_SHORT);
+  }
+  // End a timer of a radio remote control, also one that another remote has started.
+  void stop_rf_timer() { this->radio_.set_timer(RadioCommands::TIMER_OFF); }
   void set_comfort_temperature(float temperature) { set_comfort_temperature_(temperature); }
   void set_communication_timeout(uint32_t timeout) { this->communication_timeout_ = timeout; }
   void set_climate_use_supply_air(bool value) { this->climate_use_supply_air_ = value; }
@@ -884,6 +928,13 @@ protected:
       break;
     case ACTION_SYNC_FAN_LEVELS:
       this->set_fan_percentages();
+      break;
+    case ACTION_RF_TIMER_SHORT:
+    case ACTION_RF_TIMER_LONG:
+      this->start_rf_timer(action == ACTION_RF_TIMER_LONG);
+      break;
+    case ACTION_RF_TIMER_STOP:
+      this->stop_rf_timer();
       break;
     }
   }
@@ -1172,6 +1223,12 @@ protected:
       this->change_accessory_(static_cast<AccessoryNumber>(setting - SETTING_ACCESSORY), value);
     else if (setting >= SETTING_FAN_LEVEL)
       this->set_fan_level((setting - SETTING_FAN_LEVEL) / 4, (setting - SETTING_FAN_LEVEL) % 4, value);
+    else if (setting == SETTING_RF_FAN_SPEED)
+    {
+      // The number shows what the unit reports.
+      if (!this->set_rf_fan_speed(value) && this->rf_fan_speed_ >= 0)
+        this->numbers_[setting]->publish_state(this->rf_fan_speed_);
+    }
     else if (setting != SETTING_COMFORT_TEMPERATURE)
       this->set_time_delay_(setting, value);
     else if (!this->set_comfort_temperature_(value) && std::isfinite(this->target_temperature))
@@ -1328,8 +1385,9 @@ protected:
   struct KeyGoal
   {
     bool active{false};
-    bool level_sent{false}; // the first attempt was a level command
-    bool moved{false};      // an attempt changed what the display shows
+    bool level_sent{false};    // the first attempt was a level command
+    bool timer_stopped{false}; // before that, a radio timer was told to end
+    bool moved{false};         // an attempt changed what the display shows
     uint8_t target{0};
     uint8_t before{0}; // state shown before the last attempt
     uint8_t attempts{0};
@@ -1411,6 +1469,32 @@ protected:
     }
   }
 
+  // Send a waiting radio command, and look at the unit when it has answered.
+  void service_radio_()
+  {
+    if (this->rf_answered_ && millis() - this->rf_answered_at_ >= LEVEL_CONFIRM_MIN_MS)
+    {
+      this->rf_answered_ = false;
+      this->refresh_status_ = this->refresh_level_ = true;
+      this->refresh_sensor_data_ = this->needed_(CMD_GET_SENSOR_DATA);
+      this->update_deferred_ = true;
+    }
+    if (!this->radio_.busy())
+      return;
+    this->radio_.expire();
+    if (this->radio_.needs_unit())
+      this->refresh_rf_ = this->update_deferred_ = true;
+    uint8_t telegram[CMD_GET_RF_COMMAND_LENGTH];
+    if (this->queued_command_count_ != 0 || this->key_releases_ != 0 || !this->can_send_keys_() ||
+        !this->radio_.next(telegram) || !this->write_control_(CMD_GET_RF_COMMAND, telegram, sizeof(telegram)))
+      return;
+    this->radio_.sent();
+    ESP_LOGD(TAG, "Sent radio command 0x%02X with %u", telegram[5], telegram[5] == 0x01 ? telegram[7] : telegram[8]);
+    // It can start and end a boost.
+    this->display_changed_at_ = millis();
+    this->display_settling_ = true;
+  }
+
   void level_written_()
   {
     this->level_written_at_ = millis();
@@ -1431,6 +1515,9 @@ protected:
     // Ask for the display and for the level.
     this->key_releases_ = std::max<uint8_t>(this->key_releases_, 1);
     this->refresh_level_ = true;
+    // Only the status tells whether a radio timer runs the boost: the keys cannot end that.
+    if (&goal == &this->boost_goal_ && target == 0)
+      this->refresh_status_ = true;
     this->update_deferred_ = true;
   }
 
@@ -1555,6 +1642,8 @@ protected:
     // A level that waits or is not confirmed can still change what is shown.
     if (this->queued_command_count_ != 0 || this->held_level_ >= 0 || this->confirmation_pending_())
       return;
+    if (this->radio_.busy())
+      return goal.restart(); // So can a radio command.
     const uint32_t now = millis();
     // Only a display since the start or the last attempt counts.
     const bool known = this->key_hold_ == 0 && this->key_releases_ == 0 && this->display_seen_ &&
@@ -1602,8 +1691,16 @@ protected:
     // the level the unit has anyway changes nothing else, so try that before the
     // key. A high level can come from the boost itself.
     const bool first_off = boost && goal.target == 0 && !started;
-    if (first_off && static_cast<int32_t>(this->level_at_ - goal.since) <= 0 && age < KEY_ANSWER_MS)
-      return; // The level now is not known yet.
+    if (first_off && age < KEY_ANSWER_MS &&
+        (goal.timer_stopped || static_cast<int32_t>(this->level_at_ - goal.since) <= 0 ||
+         static_cast<int32_t>(this->status_at_ - goal.since) <= 0))
+      return; // The level and the status now are not known yet, or the radio timer is just ending.
+    if (first_off && this->rf_timer_running_ && !goal.timer_stopped)
+    {
+      this->stop_rf_timer();
+      goal.timer_stopped = true;
+      return goal.restart();
+    }
     if (first_off && !this->display_auto_ && this->reported_level_ >= 1 && this->reported_level_ <= 3)
     {
       this->set_level_(this->reported_level_);
@@ -2099,6 +2196,11 @@ protected:
         this->read_display_(data);
       else if (message[0] == 0 && number == RES_SET_RS232_MODE && length >= 1)
         this->read_rs232_mode_(data[0]);
+      else if (message[0] == 0 && number == CMD_SEND_RF_COMMAND && this->radio_.answered(data, length))
+      {
+        this->rf_answered_ = true;
+        this->rf_answered_at_ = millis();
+      }
       else
         this->log_undecoded_reply_(number, data, length);
       return false;
@@ -2139,8 +2241,17 @@ protected:
                         firmware_version);
   }
 
-  void read_enthalpy_temperature_(const uint8_t *data, uint8_t)
+  void read_rf_status_(const uint8_t *data, uint8_t) { this->radio_.set_unit(data[4]); }
+
+  void read_sensor_data_(const uint8_t *data, uint8_t length)
   {
+    // Behind the 17 bytes of the protocol descriptions a ComfoAir 160 has three more.
+    if (length > RF_FAN_SPEED_BYTE && data[RF_FAN_SPEED_BYTE] <= 100 && !this->radio_.fan_speed_waits() &&
+        !this->rf_answered_)
+    {
+      this->rf_fan_speed_ = data[RF_FAN_SPEED_BYTE];
+      publish_(this->numbers_[SETTING_RF_FAN_SPEED], this->rf_fan_speed_);
+    }
     // Status 2 is an enthalpy exchanger without a temperature sensor.
     publish_(enthalpy_temperature, status_payload_valid_ && status_payload_[6] == 1 ? raw_temperature(data[0]) : NAN);
   }
@@ -2327,6 +2438,8 @@ protected:
 
   void read_status_(const uint8_t *data, uint8_t)
   {
+    this->rf_timer_running_ = (data[6] & 0x60) != 0; // P15, P16
+    this->status_at_ = millis();
     publish_(preheating_present, data[0]);
     publish_(bypass_present, data[1]);
     publish_(type, data[2] == 1 ? "Left" : (data[2] == 2 ? "Right" : "Unknown"));
@@ -2556,7 +2669,8 @@ protected:
       return any_({bypass_valve, bypass_valve_open, preheating_state, motor_current_bypass, motor_current_preheating,
                    heat_recovery_efficiency, supply_air_efficiency});
     case CMD_GET_SENSOR_DATA:
-      return enthalpy_temperature != nullptr || this->accessories_.needs(request);
+      return enthalpy_temperature != nullptr || this->numbers_[SETTING_RF_FAN_SPEED] != nullptr ||
+             this->accessories_.needs(request);
     case CMD_GET_FAULTS:
       return any_({filter_status, filter_status_full, error_status, last_error, second_last_error, third_last_error}) ||
              this->accessories_.needs(request);
@@ -2568,6 +2682,41 @@ protected:
     default:
       return true; // Always asked for, or accessories_ has checked.
     }
+  }
+
+  // What a panel has asked the unit for needs no request of the ESP in this round: the
+  // component reads the replies for the panel, too.
+  static uint32_t heard_bit_(uint8_t request)
+  {
+    static const uint8_t requests[] = {CMD_GET_FAN_STATUS,
+                                       CMD_GET_VALVE_STATUS,
+                                       CMD_GET_SENSOR_DATA,
+                                       CMD_GET_VENTILATION_LEVEL,
+                                       CMD_GET_TEMPERATURES,
+                                       CMD_GET_FAULTS,
+                                       CMD_GET_OPERATION_HOURS,
+                                       CMD_GET_TIME_DELAY,
+                                       CMD_GET_BYPASS_CONTROL_STATUS,
+                                       CMD_GET_INPUTS,
+                                       CMD_GET_STATUS,
+                                       CMD_GET_PREHEATING_STATUS,
+                                       CMD_GET_ANALOG_VALUES,
+                                       CMD_GET_ANALOG_INPUTS,
+                                       CMD_EWT_POST_HEATING,
+                                       CMD_GET_COOLING_STATUS,
+                                       CMD_GET_RF_STATUS,
+                                       CMD_GET_LAST_8_TIMES_PREHEATING};
+    const auto *found = static_cast<const uint8_t *>(memchr(requests, request, sizeof(requests)));
+    return found == nullptr ? 0 : 1u << (found - requests);
+  }
+  bool take_heard_(uint8_t request)
+  {
+    const uint32_t bit = heard_bit_(request);
+    const bool heard = (this->heard_ & bit) != 0;
+    this->heard_ &= ~bit;
+    if (heard)
+      ESP_LOGV(TAG, "0x%02X not asked for, the panel has done it", request);
+    return heard;
   }
 
   bool versions_missing_() const
@@ -3064,6 +3213,7 @@ protected:
           // A queued control command goes first. Otherwise a display that polls
           // without a pause keeps the bus until the command expires.
           this->service_keys_();
+          this->service_radio_();
           this->flush_queued_commands_();
           this->proxy_msg_pending_ = true;
           this->flush_pending_proxy_command_();
@@ -3080,7 +3230,11 @@ protected:
           }
           ESP_LOGV(TAG, "RX 0x%02X, %u data bytes%s", buf[1], buf[2],
                    this->is_awaited_(buf[1]) ? "" : " (not the reply awaited)");
-          this->parseRxMessage_(buf);
+          // A reply has the next number. Only the replies of the ESP's own requests are awaited.
+          const bool for_panel =
+              this->has_proxy_uart_ ? this->bus_owner_ == BusOwner::PROXY : buf[1] != this->expected_reply_;
+          if (this->parseRxMessage_(buf) && for_panel)
+            this->heard_ |= heard_bit_(buf[1] - 1);
           if (this->has_proxy_uart_ && this->bus_owner_ != BusOwner::ESP)
           {
             this->txMessageTo_(this->uart_proxy_, buf);
@@ -3190,6 +3344,16 @@ protected:
   bool refresh_status_{false};
   bool refresh_time_delay_{false};
   bool refresh_frost_{false};
+  bool refresh_sensor_data_{false};
+  bool refresh_rf_{false};
+  uint32_t heard_{0}; // heard_bit_ of the replies to a panel since the last round
+  RadioCommands radio_;
+  static const uint8_t RF_FAN_SPEED_BYTE = 17; // in 0x98
+  int8_t rf_fan_speed_{-1};                    // stored in the unit, -1 unknown
+  bool rf_answered_{false};                    // the unit has taken a command, look at it again soon
+  uint32_t rf_answered_at_{0};
+  bool rf_timer_running_{false}; // from the last status
+  uint32_t status_at_{0};
   uint8_t frost_level_{0};    // 0 until the first reply 0xE2
   uint8_t reported_level_{0}; // reported by 0xCE or sent since, 0 unknown or Auto
   uint32_t level_at_{0};      // of the last such reply
@@ -3410,6 +3574,7 @@ public:
   COMFOAIR_CONTROL(ComfoAirSettingNumber, extractor_hood_switch_off_delay, numbers_,
                    SETTING_EXTRACTOR_HOOD_SWITCH_OFF_DELAY)
   COMFOAIR_CONTROL(ComfoAirSettingNumber, comfort_temperature_number, numbers_, SETTING_COMFORT_TEMPERATURE)
+  COMFOAIR_CONTROL(ComfoAirSettingNumber, rf_fan_speed, numbers_, SETTING_RF_FAN_SPEED)
   COMFOAIR_CONTROL(ComfoAirOptionSwitch, preheating_installed, option_switches_, OPTION_PREHEATING)
   COMFOAIR_CONTROL(ComfoAirOptionSwitch, bypass_installed, option_switches_, OPTION_BYPASS)
   COMFOAIR_CONTROL(ComfoAirOptionSwitch, fireplace_installed, option_switches_, OPTION_FIREPLACE)
@@ -3430,6 +3595,9 @@ public:
   void set_settings_reset(ComfoAirActionButton *button) { button->attach(this, ACTION_RESET_SETTINGS); }
   void set_filter_reset(ComfoAirActionButton *button) { button->attach(this, ACTION_RESET_FILTER); }
   void set_error_reset(ComfoAirActionButton *button) { button->attach(this, ACTION_RESET_ERRORS); }
+  void set_rf_timer_short(ComfoAirActionButton *button) { button->attach(this, ACTION_RF_TIMER_SHORT); }
+  void set_rf_timer_long(ComfoAirActionButton *button) { button->attach(this, ACTION_RF_TIMER_LONG); }
+  void set_rf_timer_stop(ComfoAirActionButton *button) { button->attach(this, ACTION_RF_TIMER_STOP); }
   void set_sync_fan_levels(ComfoAirActionButton *button) { button->attach(this, ACTION_SYNC_FAN_LEVELS); }
 #ifdef USE_COMFOAIR_PANEL_CLOCK
   void set_sync_panel_clock(ComfoAirActionButton *button) { button->attach(this, ACTION_SYNC_PANEL_CLOCK); }
@@ -3499,7 +3667,7 @@ protected:
       {RES_GET_FAN_STATUS, 6, &ComfoAirComponent::read_fan_status_},
       {RES_GET_VALVE_STATUS, 4, &ComfoAirComponent::read_valve_status_},
       {RES_GET_TEMPERATURE_STATUS, 4, nullptr},
-      {RES_GET_SENSOR_DATA, 1, &ComfoAirComponent::read_enthalpy_temperature_},
+      {RES_GET_SENSOR_DATA, 1, &ComfoAirComponent::read_sensor_data_},
       {RES_GET_TIME_DELAY, 8, &ComfoAirComponent::read_time_delays_},
       {RES_GET_VENTILATION_LEVEL, 12, &ComfoAirComponent::read_ventilation_level_},
       {RES_GET_TEMPERATURES, 9, &ComfoAirComponent::read_temperatures_},
@@ -3508,6 +3676,7 @@ protected:
       {RES_GET_OPERATION_HOURS, 20, &ComfoAirComponent::read_operation_hours_},
       {RES_GET_BYPASS_CONTROL_STATUS, 7, &ComfoAirComponent::read_bypass_control_},
       {RES_GET_PREHEATING_STATUS, 6, &ComfoAirComponent::read_preheating_status_},
+      {RES_GET_RF_STATUS, 7, &ComfoAirComponent::read_rf_status_},
   };
 };
 

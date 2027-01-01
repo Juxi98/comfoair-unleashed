@@ -19,8 +19,8 @@ The party timer, the FAN menu (supply or exhaust fan off) and INIT (commissionin
 the unit takes them as [key presses](protocol.md#key-presses-37) of a CC-Ease: `boost_ventilation` and
 `balance_select`, see [boost ventilation and single fans](controls.md#boost-ventilation-and-single-fans), and
 `init_mode`, see [INIT](controls.md#keys-init-and-panel-lock). The ComfoSense 67 on the tested unit showed what the
-ESP had started this way: the boost as TIMER, a stopped fan and INIT. Going by the manuals of the ComfoAir 160, the
-unit counts the time of a boost, not the panel.
+ESP had started this way: the boost as TIMER, a stopped fan and INIT. The unit
+counts the time of a boost, not the panel: with P27 at 1 minute, the party timer ended after 60 seconds.
 
 One fan can also be stopped without a key press: set its absent level to 0 % and select Absent. The climate mode Off
 overwrites this setting: when you leave Off, both fans run again. With the supply fan stopped, every later

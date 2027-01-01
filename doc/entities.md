@@ -13,8 +13,8 @@ The line `comfoair:` may be in your file only once, and each option only once. O
 shows an error. If the level has the option already, what you write wins. Only `filters:` are added to those of the
 level; `filters: !remove` takes them away. Then press **Install** again.
 
-There are 247 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
-154 are new. There are also [ten options](#options-without-a-value-of-their-own) that change how the rest works.
+There are 254 options for values and settings: 93 come from [the original by wichers](https://github.com/wichers/esphome-comfoair),
+161 are new. There are also [ten options](#options-without-a-value-of-their-own) that change how the rest works.
 
 The climate entity is always there. With it you choose the fan level and the comfort temperature. What you
 can adjust on it: [controls](controls.md).
@@ -211,8 +211,10 @@ Options that end in `_minutes` or `_weeks` only show the value. The others can a
 | `bathroom_switch_off_delay`, `bathroom_switch_off_delay_minutes` | the fans keep running for 0 to 120 minutes after the bathroom switch is switched off | **new** / original | no such part |
 | `l1_switch_off_delay`, `l1_switch_off_delay_minutes` | the same for step switch L1, 0 to 120 minutes | **new** / original | no such part |
 | `extractor_hood_switch_off_delay`, `extractor_hood_switch_off_delay_minutes` | the same for the kitchen hood, 0 to 180 minutes | **new** / original | no such part |
-| `rf_high_time_short`, `rf_high_time_short_minutes` | radio remote control: short time at High, 1 to 20 minutes | **new** / original | no such part |
-| `rf_high_time_long`, `rf_high_time_long_minutes` | radio remote control: long time at High, 1 to 120 minutes | **new** / original | no such part |
+| `rf_high_time_short`, `rf_high_time_short_minutes` | radio remote control: short time at High, 1 to 20 minutes | **new** / original | **yes** |
+| `rf_high_time_long`, `rf_high_time_long_minutes` | radio remote control: long time at High, 1 to 120 minutes | **new** / original | **yes** |
+| `rf_timer_short`, `rf_timer_long` | buttons, **experimental**: start one of these times without a remote control. [How it works](controls.md#radio-commands) | **new** | **yes** |
+| `rf_timer_stop` | button, **experimental**: end such a time, also one that a remote control has started. It ended the party timer of a ComfoSense, too | **new** | **yes** |
 
 ## Settings for installers
 
@@ -245,7 +247,7 @@ about all of them.
 | `p11_active`, `p12_active` | bathroom switch: waits before the start; keeps running | original | no such part |
 | `p13_active` | the fans keep running after step switch L1 | original | no such part |
 | `p14_active` | filter warning | original | **yes**, only off so far |
-| `p15_active`, `p16_active` | radio remote control: short time, long time at High | original | no such part |
+| `p15_active`, `p16_active` | radio remote control: short time, long time at High | original | **yes**, with [radio commands of the ESP](controls.md#radio-commands) |
 | `p17_active` | boost, says openHAB. More likely something else, perhaps the summer mode | original | stayed off during a boost. Use `boost_ventilation_active` |
 | `p18_active` | not known | original | **yes**, only off so far |
 | `p19_active` | more air for the kitchen hood (P29) | original | no such part |
@@ -253,7 +255,7 @@ about all of them.
 | `p91_active` | bypass | original | **yes**, only off so far |
 | `p92_active` | ground heat exchanger | original | no such part |
 | `p93_active` | post-heater | original | no such part |
-| `p94_active` | control by an analog input | original | no such part |
+| `p94_active` | control by an analog input, or a radio value is stored | original | **yes**, with a radio value |
 | `p95_active` | frost protection | original | **yes**, only off so far |
 | `p96_active` | kitchen hood | original | no such part |
 | `p97_active` | enthalpy exchanger | original | no such part |
@@ -281,12 +283,16 @@ Write 1, 2, 3 or 4 instead of `N`. What they mean: [accessories](accessories.md#
 | `analog_input_N_voltage` | voltage now, 0 to 10 V | **new** | no such part |
 | `analog_input_N` | value now, % | **new** | no such part |
 | `analog_input_N_supply_demand`, `analog_input_N_exhaust_demand` | how much air the input asks for, % | **new** | no such part |
-| `analog_input_N_enabled`, `rf_input_enabled` | switches the input on | **new** | no such part |
+| `analog_input_N_enabled` | switches the input on | **new** | no such part |
+| `rf_input_enabled` | the unit uses the value of the radio input, also the one from `rf_fan_speed` (P850) | **new** | **yes** |
 | `analog_input_N_mode`, `rf_input_mode` | Control or Regulate | **new** | no such part |
 | `analog_input_N_direction`, `rf_input_direction` | Positive or Negative | **new** | no such part |
 | `analog_input_N_minimum`, `rf_input_minimum` | lower limit, 0 to 99 % | **new** | no such part |
 | `analog_input_N_maximum`, `rf_input_maximum` | upper limit, 0 to 100 % | **new** | no such part |
 | `analog_input_N_setpoint`, `rf_input_setpoint` | wanted value, 0 to 100 % | **new** | no such part |
+| `rf_input` | radio value stored in the unit, % | **new** | **yes**, with a value from `rf_fan_speed` |
+| `rf_input_supply_demand`, `rf_input_exhaust_demand` | how much air the radio input asks for, % | **new** | **yes**, with a value from `rf_fan_speed` |
+| `rf_fan_speed` | number, **experimental**: one fan speed for all levels, 15 to 100 %, or 0 to go back to the level. [How it works](controls.md#radio-commands) | **new** | **yes** |
 | `rf_module_present` | the unit has a radio module | **new** | **yes**, only off so far |
 | `rf_learning_mode` | the unit waits for a new remote control | **new** | no such part |
 | `rf_address`, `rf_device_id` | address of the radio network and number of the unit in it. **Do not post the address in public** | **new** | no such part |
@@ -352,6 +358,7 @@ rest works. More about them: [controls](controls.md), [recorder](recording.md).
 - `comfort_temperature_number`: the climate entity has it.
 - `error_active`, `options_present`: they only sum up other values.
 - `sync_fan_levels`: a changed fan speed is sent and checked without it.
+- `rf_input_supply_demand`, `rf_input_exhaust_demand`: on the tested unit they were the same as `rf_input`.
 - `rf_address`, `rf_device_id`: they are private, and would be in every history and log.
 - `panel_room_temperature`, `panel_clock`, `panel_version`, `panel_key`, `sync_panel_clock`, `proxy_uart`, `tap_uart`: they need
   [more wiring](recording.md#hear-the-wall-panel).

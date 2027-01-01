@@ -244,4 +244,5 @@ as `39` and sends what the unit gives it as `40` (see
 `40` in any case, `39` only [with a proxy or a tap](#hear-the-wall-panel).
 Telegrams that the panel does not pass on stay unheard. `rf_telegram` shows the last one as
 text. It names the numbers of the sender and the receiver, but not the address of the radio network.
-The reply `E6` of the full readout tells whether the unit has an RF module. That may not count a radio in the panel, see [open points](open-points.md#questions-and-how-to-settle-them).
+The reply `E6` of the full readout tells whether the unit has an RF module. It does not count a radio in the panel:
+a ComfoAir 160 reports none, although its ComfoSense 67 has one.

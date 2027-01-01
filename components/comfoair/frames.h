@@ -1089,6 +1089,9 @@ inline void describe_frame(uint8_t command, const uint8_t *data, uint8_t length,
     return;
   out.add(" | ");
   describe_message(command, data, out);
+  // Three bytes more than the protocol descriptions have, seen on a ComfoAir 160.
+  if (command == RES_GET_SENSOR_DATA && length >= 20)
+    out.item("radio: %u %%, it wants %u/%u %%", data[17], data[18], data[19]);
 }
 
 } // namespace comfoair

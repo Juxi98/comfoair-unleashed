@@ -82,7 +82,10 @@ comfoair:
   `boost_ventilation_time` (P27). The unit keeps the level chosen before, so the
   climate entity does not show the boost. A boost started elsewhere, such as the
   party timer of a ComfoSense, shows up as well.
-- To end a boost the component first chooses the level the unit has anyway. If the boost still runs 6 to 10
+- A time that a radio remote control or `rf_timer_short` and `rf_timer_long` started looks the same on the display, but
+  neither a key nor a level ends it. The component asks the unit for P15 and P16, and sends
+  [the command that ends this time](#radio-commands) if one of them is on.
+- To end any other boost the component first chooses the level the unit has anyway. If the boost still runs 6 to 10
   seconds later, it presses the fan key once. At High, in Auto or while the level is unknown it presses the key at
   once. On another unit the key could not end a boost of the party timer or the bathroom switch. Then
   `boost_ventilation` stays on; end the boost at the panel.
@@ -123,6 +126,50 @@ For tests from a lambda there are `press_key(key, hold)` with the keys of
 `ComfoAirKey` and the hold time in steps of 16 ms, and `release_keys()`. They send without
 any check. What the keys do is described in the
 [protocol](protocol.md#key-presses-37).
+
+## Radio commands
+
+**Experimental.** A wall panel with a radio passes what a Zehnder remote control sends on to the unit. The ESP can
+send the unit the same messages over its cable. So you need neither a remote control nor a radio for this, and nothing
+has to be linked. The idea comes from the [radio project of eelcohn](https://github.com/eelcohn/ZehnderComfoair). It
+worked on the tested ComfoAir 160 with a ComfoSense 67. Other units, and a unit without such a panel, were not tried.
+
+```yaml
+comfoair:
+  rf_input_enabled: # switch, P850
+    name: Use the radio input value
+  rf_fan_speed: # number
+    name: Fan speed by radio command
+  rf_timer_short: # buttons
+    name: Start short radio timer
+  rf_timer_long:
+    name: Start long radio timer
+  rf_timer_stop:
+    name: End radio timer
+```
+
+**One fan speed in %** (`rf_fan_speed`)
+
+- 15 to 100 is a speed for both fans. 0 does not stop the fans: it deletes the value, and they go on at the level. The unit ignored 11 %, so the component rejects 1 to 14.
+- It counts only while `rf_input_enabled` (P850) is on. That switch tells the unit to use the value. While it is off, the unit
+  only stores it.
+- The higher one wins: at level Medium with 50 %, a value of 30 % changes nothing, and 60 % runs the fans at 60 %. So
+  you cannot slow the unit down with it. For that, choose a lower level, too.
+- The value belongs to no level, and choosing a level does not end it. It stays in the unit until you set 0, also
+  while P850 is off.
+- After a restart of Home Assistant or the ESP the number shows what the unit has stored.
+
+**A time at High** (`rf_timer_short`, `rf_timer_long`)
+
+- Both fans run at High for the time in `rf_high_time_short` (P25) or `rf_high_time_long` (P26), then the unit goes back
+  by itself. `p15_active` or `p16_active` is on meanwhile. P850 does not matter here.
+- `rf_timer_stop` ends it, and so does switching off `boost_ventilation`. Choosing a level does not.
+- The party timer of a ComfoSense is not such a time. It is the boost with the time in P27, and choosing a level ends it.
+  `rf_timer_stop` ended it as well, both times it was tried.
+
+The unit must tell its number in the radio network (`E6`). The component asks for it once, before the first command. If the
+unit does not answer a command, it is sent three times at most, and the log has a warning. In lambdas there are
+`set_rf_fan_speed(percent)`, `start_rf_timer(long)` and `stop_rf_timer()`.
 
 ## Keys, INIT and panel lock
 

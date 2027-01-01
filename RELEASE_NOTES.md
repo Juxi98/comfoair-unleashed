@@ -1,31 +1,32 @@
-# ComfoAir Unleashed 1.1.0
+# ComfoAir Unleashed 1.2.0
 
-This version is mostly about units with a CC-Ease. The ComfoAir 200 is now on the list of tested units, thanks to [thk29](https://github.com/thk29), who tested it with a CC-Ease, found several bugs and fixed some of them.
+Set both fans to any speed in %, and start the two timers of a Zehnder remote control. You need no remote control and no radio for it, the ESP sends the commands over its cable.
 
-**Update:** if your YAML has `ref: v1.0.0`, write `ref: v1.1.0` and install it again. No option was renamed or removed.
+**Update:** if your YAML has `ref: v1.1.0`, write `ref: v1.2.0` and install it again. No option was renamed or removed.
 
-## New
+## New (experimental)
 
-- `panel_display_raw`: the display of a CC-Ease as HEX text, if you want to draw the panel on a dashboard. By thk29.
-- `sync_panel_clock`: a button that sets the clock of a CC-Ease, if the panel is connected through the ESP (`proxy_uart`). By thk29.
-- The recorder loses less: it keeps the last 64 changes while Home Assistant is away, and numbers the lines in the log.
+- `rf_fan_speed`: one speed for both fans, 15 to 100 %, or 0 to go back to the level. The radio input (`rf_input_enabled`, P850) has to be on. The speed of the level still counts if it is higher, so this cannot slow the unit down.
+- `rf_timer_short`, `rf_timer_long`: both fans at High for the time in P25 or P26. `rf_timer_stop` ends it, and on the tested unit also the party timer of a ComfoSense.
+- `rf_input`: the value the unit has stored.
 
-## Fixed
+How they work is in [controls](https://github.com/Juxi98/comfoair-unleashed/blob/main/doc/controls.md#radio-commands). The idea comes from [eelcohn/ZehnderComfoair](https://github.com/eelcohn/ZehnderComfoair).
 
-- Messages were lost when the unit or the panel sent an acknowledge in the middle of them. This happened with a CC-Ease.
-- With `proxy_uart`, that acknowledge did not reach the other side, and the ESP hardly got to ask for its own values.
-- Asking for the boost twice could switch it off again, but only after the ESP had been running for more than 24 days.
-- `panel_display` shows °C and °F correctly, and "level 3 t" while a time delay runs.
-- The recorder shows the right weekday when the clock of a CC-Ease is set or read. It was one day late.
+## Better
+
+- If you have a CC-Ease or ComfoSense on the same line or behind `proxy_uart`, the ESP no longer asks for values the panel has just asked for. That leaves more room on the line.
+- `glitch_filter: true` lets an ESP32-S3 ignore short pulses on the line, which damage messages. Off unless you set it. By [thk29](https://github.com/thk29).
+- Switching `boost_ventilation` off now also ends a timer of a remote control.
 
 Everything in detail is in the [changelog](https://github.com/Juxi98/comfoair-unleashed/blob/main/CHANGELOG.md).
 
 ## Tested
 
-- **ComfoAir 160** (firmware v1.40) with a ComfoSense 67 and an ESP32 on the RS232 port: the new code runs there and shows the same values as before. The single functions were tested with [version 1.0.0](https://github.com/Juxi98/comfoair-unleashed/releases/tag/v1.0.0) and not all again.
-- **ComfoAir 200** with a CC-Ease, connected through an ESP32-S3 (`proxy_uart`), tested by thk29: one night without a dropout, all values, the boost from Home Assistant, and + and - on the panel. That was `main` shortly before this version. The two new options were tested there afterwards.
+- **ComfoAir 160** (firmware v1.40) with a ComfoSense 67: `rf_fan_speed`, the three timer buttons and `rf_input` worked, and switching `boost_ventilation` off ended a timer of a remote control.
+- **ComfoAir 200** with a CC-Ease, connected through an ESP32-S3: thk29 tested `glitch_filter` there with version 1.1.0. In two hours each, 172 messages were damaged without it and 13 with it.
+- **The fewer requests next to a panel** were only tested in software so far.
 
-Not tested on hardware: every other model, all accessories, most keys of a CC-Ease when the ESP presses them, `tap_uart`, and the resets of the filter hours, of the faults and of all settings.
+Not tested on hardware: the radio commands on any other model or without a ComfoSense, all accessories, most keys of a CC-Ease when the ESP presses them, `tap_uart`, and the resets of the filter hours, of the faults and of all settings.
 
 Please read [controls](https://github.com/Juxi98/comfoair-unleashed/blob/main/doc/controls.md) before you use the boost or a single fan, above all in a house with a stove or open fireplace.
 

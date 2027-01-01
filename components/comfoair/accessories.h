@@ -60,6 +60,9 @@ enum class AccessorySensor : uint8_t
   COOLING_CONDENSER_TEMPERATURE,
   COOLING_OUTLET_TEMPERATURE,
   COOLING_FAN_SPEED_UP,
+  RF_INPUT,
+  RF_INPUT_SUPPLY_DEMAND,
+  RF_INPUT_EXHAUST_DEMAND,
   COUNT,
 };
 
@@ -305,6 +308,12 @@ public:
   // The enthalpy values mean something only with a sensor (status byte 9 = 1).
   void set_enthalpy_sensor(bool present) { this->enthalpy_sensor_ = present; }
 
+  // True if the unit has reported that the radio input (P850) is not in use.
+  bool rf_input_off() const
+  {
+    return this->analog_.valid && (this->analog_.data[0] >> at_(AccessorySwitch::RF_INPUT_ENABLED) & 1) == 0;
+  }
+
   // The unit does not answer any more.
   void forget()
   {
@@ -472,6 +481,9 @@ private:
       {RES_GET_COOLING_STATUS, 2, 0.5f, -20.0f}, // COOLING_CONDENSER_TEMPERATURE
       {RES_GET_COOLING_STATUS, 3, 0.5f, -20.0f}, // COOLING_OUTLET_TEMPERATURE
       {RES_GET_COOLING_STATUS, 4, 1, 0},         // COOLING_FAN_SPEED_UP
+      {RES_GET_SENSOR_DATA, 17, 1, 0},           // RF_INPUT
+      {RES_GET_SENSOR_DATA, 18, 1, 0},           // RF_INPUT_SUPPLY_DEMAND
+      {RES_GET_SENSOR_DATA, 19, 1, 0},           // RF_INPUT_EXHAUST_DEMAND
   };
 
   // Where the unit reports a yes or no: value = byte & mask.
@@ -650,6 +662,7 @@ public:
   static uint8_t reply_length(uint8_t) { return 0; }
   void decode(uint8_t, const uint8_t *, uint8_t, bool) {}
   void set_enthalpy_sensor(bool) {}
+  bool rf_input_off() const { return false; }
   void forget() {}
   template <typename ID, typename Value> AccessorySettings change(ID, Value) const { return {}; }
   void accept(const AccessorySettings &) {}

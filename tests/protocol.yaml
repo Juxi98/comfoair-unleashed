@@ -10,6 +10,7 @@ esphome:
     - accessories_test.h
     - panel_test.h
     - values_test.h
+    - radio_test.h
   on_boot:
     priority: 800
     then:

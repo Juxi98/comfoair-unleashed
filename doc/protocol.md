@@ -10,7 +10,7 @@ in the order they are sent. `(2)` or `(3)` is a number of that many bytes, high
 byte first. °C* is a temperature sent as (°C + 20) x 2.
 
 Most rows are confirmed by captures or by this component reading a real unit.
-Not confirmed, because no capture of them was found: `33`, `39`,
+Not confirmed, because no capture of them was found: `33`,
 `9F`, `ED`, Combiflow, test mode and bootloader. `12`, `14`, `98` and
 `AA` were only seen filled with zeros. Users of other projects report that `ED` works.
 
@@ -80,7 +80,7 @@ in the YAML, and `11` only for `key_status`. It sends `0F` only in the full read
 | `13` | `14` | 4 | analog inputs 1 to 4, 0 to 255 for 0 to 10 V |
 | `67` | `68` | 13 | bootloader version: major, minor, beta, name (10 characters) |
 | `69` | `6A` | 13 | firmware version: the same. Beta is `20` in all replies known so far, probably a space for "none"; the recorder and `firmware_version` show it as b32 |
-| `97` | `98` | 17 | enthalpy sensor °C* and humidity %; analog inputs 1 and 2 %; enthalpy coefficient 0 to 70 %; enthalpy timer (x 12 min); 00; supply and exhaust % wanted by input 1, by input 2; analog inputs 3 and 4 %; supply and exhaust % wanted by input 3, by input 4. A ComfoAir 160, a ComfoAir 350 and a unit with the firmware WHR 960 v3.60 send 20 bytes |
+| `97` | `98` | 17 | enthalpy sensor °C* and humidity %; analog inputs 1 and 2 %; enthalpy coefficient 0 to 70 %; enthalpy timer (x 12 min); 00; supply and exhaust % wanted by input 1, by input 2; analog inputs 3 and 4 %; supply and exhaust % wanted by input 3, by input 4. A ComfoAir 160, a ComfoAir 350 and a unit with the firmware WHR 960 v3.60 send 20 bytes. On the ComfoAir 160 the last three are the stored [radio value](#radio) % and, most likely, supply and exhaust % wanted by it |
 | `9D` | `9E` | 19 | one bit each for analog inputs 1 to 4 (01 to 08) and RF (10): present, regulate (else control), negative; then minimum, maximum and setpoint % of inputs 1 to 4 and RF; priority (P58). The installer manual of the ComfoAir 160: the highest demand counts, 0 with and 1 without the analog inputs. The German description: 0 analog inputs, 1 weekly program |
 | `A1` | `A2` | 14 | connector board version: major, minor, name (10 characters); versions of a CC-Ease and of a CC-Luxe (major in the high, minor in the low half of the byte) |
 | `A9` | `AA` | 8 | cooling unit "Artic": status 0 to 40; evaporator, condenser and outlet temperature (encoding not documented, the recorder assumes °C*); fan speed-up %; faults (01 condenser, 02 evaporator, 04 outlet sensor, 08 difference between evaporator and condenser, 10 no communication); version (2) |
@@ -108,7 +108,9 @@ from the ESP and during two started with the party timer. The manual of the Comf
 no P17, so P17 may mean something else there, perhaps the summer mode.
 On a WHR 950 with a radio remote control, P15 was on during its timer of 10 minutes and P16
 during those of 30 and 60 minutes. P94 was on while the remote was set to Auto (CO2) and off at a fixed level
-([wichers/esphome-comfoair#109](https://github.com/wichers/esphome-comfoair/issues/109)). The party
+([wichers/esphome-comfoair#109](https://github.com/wichers/esphome-comfoair/issues/109)). On the
+ComfoAir 160, P15 and P16 were on during the times started with a [radio command](#radio), and P94 as long as a radio
+value above 0 was stored, also while P850 was off. The party
 timer of the ComfoSense at the ComfoAir 160 sets neither P15 nor P16.
 
 ### When the bypass opens
@@ -231,7 +233,7 @@ are a value with a point before digit 8.
 | 6 | digit 5: level 1, 2, 3 or A (absent) | frost |
 | 7 | digit 6 | EWT |
 | 8 | digit 7 | post-heating |
-| 9 | digit 8: `78` "t" = a time delay runs; "A" (would be `77`) = a sensor changes the level, says the manual, not seen yet | point |
+| 9 | digit 8: `78` "t" = a time delay runs; `77` "A" = a sensor changes the level, says the manual; on a ComfoAir 160 while a [radio value](#radio) was higher than the level | point |
 | 10 | 01 degree sign, 02 bypass (blinks while a temperature is shown), 04, 08 and 10 (X1 to X3) the letter behind the degree sign: 04 + 10 is C, 04 + 08 is F, 20 house, 40 supply air | exhaust air |
 
 A ComfoSense draws its own display and keeps its own clock and mode. The unit
@@ -312,6 +314,21 @@ command, number of data bytes, 9 data bytes. "?" marks guesses of the
   `06` main unit open for linking (its network address), `07` settings now
   (speed, voltage, timer), `0B` linked, `0C` remote wants to link, `0D` and
   `10` query, `1D` reply to `01` (?).
+
+Sent over the cable as `39` to a ComfoAir 160 (v1.40) with a ComfoSense 67. The ID of the sender
+was not linked and did not matter:
+
+| Command and data | What the unit did |
+| --- | --- |
+| `01`, 1 byte: 15 to 100 % | stored the value. With P850 on, both fans ran at it while it was higher than the level. 11 % was ignored |
+| `01`, `00` | the fans went back to the level |
+| `03`, 2 bytes: level, 10 minutes | High for the time in P25, P15 on |
+| `03`, 2 bytes: level, 30 minutes | High for the time in P26, P16 on |
+| `03`, 2 bytes: level, 0 minutes | ended both, and also a boost of the ComfoSense's party timer, tried twice |
+| `10`, no data | nothing |
+
+The level in `03` changed nothing, the fans always ran at High. The unit answered `01` and `03` with `40`, command `07` and
+4 bytes: 03, the % from before the command, a byte that is not understood, and 02. `10` got a `40` with zeros only.
 
 Devices are linked on the address A55A5AA5. In the air a telegram is GFSK at
 100 000 symbols per second, Manchester coded, with the 4 address bytes in front

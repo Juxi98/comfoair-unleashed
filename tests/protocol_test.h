@@ -97,6 +97,7 @@ public:
   using ComfoAirComponent::forget_display_;
   using ComfoAirComponent::frost_level_;
   using ComfoAirComponent::frost_symbol_at_;
+  using ComfoAirComponent::heard_;
   using ComfoAirComponent::init_pressed_at_;
   using ComfoAirComponent::init_wanted_;
   using ComfoAirComponent::init_wanted_at_;
@@ -119,6 +120,7 @@ public:
   using ComfoAirComponent::press_unanswered_;
   using ComfoAirComponent::queued_command_count_;
   using ComfoAirComponent::queued_commands_;
+  using ComfoAirComponent::radio_;
   using ComfoAirComponent::recorder_;
   using ComfoAirComponent::refresh_faults_;
   using ComfoAirComponent::refresh_frost_;
@@ -128,8 +130,11 @@ public:
   using ComfoAirComponent::refresh_time_delay_;
   using ComfoAirComponent::reported_level_;
   using ComfoAirComponent::response_for_command_;
+  using ComfoAirComponent::rf_answered_at_;
   using ComfoAirComponent::send_control_command_;
+  using ComfoAirComponent::set_setting_number_;
   using ComfoAirComponent::started_at_;
+  using ComfoAirComponent::status_at_;
   using ComfoAirComponent::status_payload_valid_;
   using ComfoAirComponent::status_written_at_;
   using ComfoAirComponent::sync_clock_at_;
@@ -1513,6 +1518,7 @@ inline void run_extension_tests()
     uart.input.insert(uart.input.end(), panel_reply.begin(), panel_reply.end());
     component.loop();
     uart.output.clear();
+    component.heard_ = 0; // Else the temperatures need no poll, see radio_test.h.
     component.panel_reply_at_ = esphome::millis() - 150;
     component.update();
     component.loop();
@@ -2078,6 +2084,7 @@ inline void run_extension_tests()
 #include "accessories_test.h"
 #include "key_test.h"
 #include "panel_test.h"
+#include "radio_test.h"
 #include "recorder_test.h"
 #include "values_test.h"
 
@@ -2252,6 +2259,7 @@ inline void run_protocol_tests()
   run_extension_tests();
   run_key_tests();
   run_panel_tests();
+  run_radio_tests();
   run_frame_tests();
   run_recorder_tests();
   run_accessory_tests();

@@ -68,15 +68,19 @@ What the manuals do **not** say:
 - Which direction Positive is. Probably more signal means more air.
 - Whether the limits apply to the signal or to the fan speed.
 
-The ESP cannot set the value of an input. If you want Home Assistant to decide about the air, just
-change the fan level.
+The ESP cannot set the value of an analog input. If you want Home Assistant to decide about the air, just
+change the fan level, or try [`rf_fan_speed`](controls.md#radio-commands).
 
 ## Radio input
 
 A radio sensor, for example for CO2, has the same settings as an analog input. The options are
 `rf_input_enabled`, `rf_input_mode`, `rf_input_direction`, `rf_input_minimum`,
-`rf_input_maximum` and `rf_input_setpoint` (P850 to P855). Where the unit sends the value of the
-sensor (P856) is not known.
+`rf_input_maximum` and `rf_input_setpoint` (P850 to P855). `rf_input` is the value the unit has
+stored, and `rf_input_supply_demand` and `rf_input_exhaust_demand` are the speeds it makes of it. They are in three
+bytes of the reply `98` that no description names. They were watched on a ComfoAir 160 with values that the ESP had
+sent, not with a real sensor.
+
+The ESP can set this value itself: [`rf_fan_speed`](controls.md#radio-commands).
 
 `rf_module_present` shows whether the unit reports a radio module, and `rf_learning_mode` whether
 it is waiting for a new remote control. `rf_address` and `rf_device_id` identify the radio network

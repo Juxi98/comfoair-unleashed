@@ -57,8 +57,15 @@ comfoair:
     name: Remote control short time
   rf_high_time_long: # P26
     name: Remote control long time
+  # Disabled, experimental: start these two times without a remote control.
+  rf_timer_short:
+    name: Start short radio timer
+  rf_timer_long:
+    name: Start long radio timer
+  rf_timer_stop:
+    name: End radio timer
 
-  # Is one of these times running now? P94: does an analog input decide?
+  # Is one of these times running now? P94: does an analog input or a radio value count?
   p11_active:
     name: Bathroom switch on delay is running
   p12_active:

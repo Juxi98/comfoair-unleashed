@@ -647,10 +647,15 @@ helper_comfoair = {
         "rf_high_time_short": _minutes_number_schema(1, 20),
         "rf_high_time_long": _minutes_number_schema(1, 120),
         "extractor_hood_switch_off_delay": _minutes_number_schema(0, 180),
+        # One speed for all levels, sent the way a wall panel passes on a radio remote (0x39).
+        "rf_fan_speed": _percent_number_schema(0, 100, ICON_FAN),
         "comfort_temperature_number": _temperature_number_schema(12, 28, step=0.5),
     },
     "button": {
         "sync_fan_levels": _button_schema("mdi:sync"),
+        "rf_timer_short": _button_schema("mdi:timer-outline").extend(HIDDEN),
+        "rf_timer_long": _button_schema("mdi:timer-outline").extend(HIDDEN),
+        "rf_timer_stop": _button_schema("mdi:timer-off-outline").extend(HIDDEN),
         CONF_SYNC_PANEL_CLOCK: _button_schema("mdi:clock-check-outline").extend(
             {cv.GenerateID(CONF_TIME_ID): cv.use_id(time.RealTimeClock)}
         ),
@@ -715,6 +720,9 @@ ACCESSORIES = {
         "cooling_condenser_temperature": _temperature_schema(),
         "cooling_outlet_temperature": _temperature_schema(),
         "cooling_fan_speed_up": _percent_schema(),
+        "rf_input": _percent_schema("mdi:remote"),
+        "rf_input_supply_demand": _percent_schema(),
+        "rf_input_exhaust_demand": _percent_schema(),
     },
     "binary_sensor": {
         "rf_module_present": _diagnostic_flag_schema(),
