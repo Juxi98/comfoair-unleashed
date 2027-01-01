@@ -7,6 +7,7 @@ December 2026.
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
+import esphome.final_validate as fv
 from esphome.components import (
     binary_sensor,
     button,
@@ -20,6 +21,8 @@ from esphome.components import (
     time,
     uart,
 )
+from esphome.components.esp32 import get_esp32_variant
+from esphome.components.esp32.const import VARIANT_ESP32S3
 from esphome.const import (
     CONF_DISABLED_BY_DEFAULT,
     CONF_FILTERS,
@@ -56,6 +59,7 @@ from esphome.const import (
     UNIT_SECOND,
     UNIT_VOLT,
 )
+from esphome.core import CORE
 
 comfoair_ns = cg.esphome_ns.namespace("comfoair")
 
@@ -87,6 +91,7 @@ AUTO_LOAD = [
 ]
 CONF_PROXY_UART_ID = "proxy_uart"
 CONF_SYNC_PANEL_CLOCK = "sync_panel_clock"
+CONF_GLITCH_FILTER = "glitch_filter"
 CONF_TAP_UART_ID = "tap_uart"
 CONF_COMMUNICATION_TIMEOUT = "communication_timeout"
 CONF_CLIMATE_TEMPERATURE_SOURCE = "climate_temperature_source"
@@ -798,6 +803,7 @@ CONFIG_SCHEMA = (
     .extend(
         {
             cv.Optional(CONF_PROXY_UART_ID): cv.use_id(uart.UARTComponent),
+            cv.Optional(CONF_GLITCH_FILTER, default=False): cv.boolean,
             cv.Optional(CONF_TAP_UART_ID): cv.use_id(uart.UARTComponent),
             cv.Optional(CONF_CLIMATE_TEMPERATURE_SOURCE, default="supply_air"): cv.one_of(
                 "return_air", "supply_air"
@@ -840,6 +846,20 @@ validate_tap_uart = uart.final_validate_device_schema(
 )
 
 
+def validate_glitch_filter(config):
+    """The filter is set in registers of the hardware UARTs of an ESP32-S3."""
+    if not config[CONF_GLITCH_FILTER]:
+        return
+    if not CORE.is_esp32 or get_esp32_variant() != VARIANT_ESP32S3:
+        raise cv.Invalid(f"{CONF_GLITCH_FILTER} needs an ESP32-S3", path=[CONF_GLITCH_FILTER])
+    for key in (CONF_UART_ID, CONF_PROXY_UART_ID, CONF_TAP_UART_ID):
+        if key in config and fv.full_config.get().get_path_for_id(config[key])[0] != "uart":
+            raise cv.Invalid(
+                f"{CONF_GLITCH_FILTER} needs UARTs of the ESP itself, {key} is none",
+                path=[CONF_GLITCH_FILTER],
+            )
+
+
 def final_validate(config):
     """The unit, display and tap UARTs need 9600 8N1 and must differ."""
     if CONF_PROXY_UART_ID in config and CONF_TAP_UART_ID in config:
@@ -867,6 +887,7 @@ def final_validate(config):
             path=[CONF_SETTINGS_RESET_PASSWORD],
         )
     validate_unit_uart(config)
+    validate_glitch_filter(config)
     for key, validate in (
         (CONF_PROXY_UART_ID, validate_proxy_uart),
         (CONF_TAP_UART_ID, validate_tap_uart),
@@ -933,6 +954,8 @@ async def add_entities(var, config):
 
 async def to_code(config):
     """Generates code"""
+    if config[CONF_GLITCH_FILTER]:
+        cg.add_define("USE_COMFOAIR_GLITCH_FILTER")
     if any(key in config for key in RECORDER_OPTIONS):
         cg.add_define("USE_COMFOAIR_RECORDER")
     if any(key in config for keys in ACCESSORIES.values() for key in keys):

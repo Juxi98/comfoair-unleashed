@@ -32,6 +32,7 @@ comfoair:
   proxy_uart: uart_panel
   sync_panel_clock:
     name: Set panel clock
+  glitch_filter: true
   size_select:
     name: Unit size
   outside_air_temperature:
